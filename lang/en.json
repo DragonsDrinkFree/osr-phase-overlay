@@ -1,0 +1,41 @@
+{
+  "OSRPHASE.Module.Title": "OSR Phase Overlay",
+
+  "OSRPHASE.Settings.PhaseChain.Name": "Phase Chain",
+  "OSRPHASE.Settings.PhaseChain.Hint": "The ordered list of combat phases used by the overlay. Edit via the Phase Chain Editor.",
+  "OSRPHASE.Settings.PhaseChainMenu.Name": "Phase Chain Editor",
+  "OSRPHASE.Settings.PhaseChainMenu.Label": "Open Editor",
+  "OSRPHASE.Settings.PhaseChainMenu.Hint": "View the current phase chain or reset to the B/X default.",
+  "OSRPHASE.Settings.ShowForPlayers.Name": "Show Overlay to Players",
+  "OSRPHASE.Settings.ShowForPlayers.Hint": "When enabled, players see a read-only version of the phase overlay. GMs always see it.",
+
+  "OSRPHASE.Phase.Declarations": "Declarations",
+  "OSRPHASE.Phase.Initiative": "Initiative",
+  "OSRPHASE.Phase.Movement": "Movement",
+  "OSRPHASE.Phase.Missile": "Missile",
+  "OSRPHASE.Phase.Magic": "Magic",
+  "OSRPHASE.Phase.Melee": "Melee",
+  "OSRPHASE.Phase.Morale": "Morale",
+  "OSRPHASE.Group.SideActions": "Side Actions",
+
+  "OSRPHASE.Action.CastSpell": "Cast a Spell",
+  "OSRPHASE.Action.Charge": "CHARGE!",
+
+  "OSRPHASE.Overlay.Advance": "Advance Phase",
+  "OSRPHASE.Overlay.Back": "Previous Phase",
+  "OSRPHASE.Overlay.Declare": "Declare Action",
+  "OSRPHASE.Overlay.Skipped": "Skipped (no declaration)",
+  "OSRPHASE.Overlay.NoCombat": "No active combat.",
+  "OSRPHASE.Overlay.DeclarationsHeader": "Declarations",
+  "OSRPHASE.Overlay.InitiativeHeader": "Initiative Order",
+
+  "OSRPHASE.Declaration.DialogTitle": "Declaration",
+  "OSRPHASE.Declaration.DialogPrompt": "What does <strong>{name}</strong> intend to do this round?",
+  "OSRPHASE.Declaration.None": "No Declaration",
+
+  "OSRPHASE.ConfigMenu.Title": "Phase Chain Editor",
+  "OSRPHASE.ConfigMenu.ReadOnlyNotice": "Drag-and-drop editing is coming in a later iteration. For now you can view the current chain and reset to defaults.",
+  "OSRPHASE.ConfigMenu.Reset": "Reset to Defaults",
+  "OSRPHASE.ConfigMenu.ResetConfirm": "Reset the phase chain to the B/X default? Any current customizations will be lost.",
+  "OSRPHASE.ConfigMenu.Close": "Close"
+}

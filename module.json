@@ -1,0 +1,37 @@
+{
+  "id": "osr-phase-overlay",
+  "title": "OSR Phase Overlay",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14.361"
+  },
+"authors": [
+    {
+      "name": "GravyBoat, DragonsDrinkFree",
+      "url": "https://patreon.com/dragonsdrinkfree",
+      "flags": {}
+    }
+  ],
+  "flags": {
+    "canUpload": true
+  },
+    "esmodules": [
+    "scripts/module.mjs"
+  ],
+  "styles": [
+    "styles/overlay.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
+  ],
+  "description": "An Overlay/Management system for handling Old-school Phase based combat (B/X Styled)",
+  "url": "https://github.com/DragonsDrinkFree/osr-phase-overlay/",
+  "manifest": "https://github.com/DragonsDrinkFree/osr-phase-overlay/releases/latest/download/module.json",
+  "download": "https://github.com/DragonsDrinkFree/osr-phase-overlay/releases/download/0.1.0/osr-phase-overlay.zip",
+  "socket": true
+}

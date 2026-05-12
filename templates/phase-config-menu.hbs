@@ -1,0 +1,17 @@
+{{!-- Stub editor: read-only JSON view + reset. Full editor lands in a later iteration. --}}
+<form class="osr-phase-config">
+  <p class="notes">{{localize 'OSRPHASE.ConfigMenu.ReadOnlyNotice'}}</p>
+
+  <label for="osr-phase-config-json">{{localize 'OSRPHASE.Settings.PhaseChain.Name'}}</label>
+  <textarea id="osr-phase-config-json" name="phaseChainJson" rows="20" readonly>{{chainJson}}</textarea>
+
+  <footer class="form-footer">
+    <button type="button" data-action="reset">
+      <i class="fa-solid fa-rotate-left"></i>
+      {{localize 'OSRPHASE.ConfigMenu.Reset'}}
+    </button>
+    <button type="button" data-action="close">
+      {{localize 'OSRPHASE.ConfigMenu.Close'}}
+    </button>
+  </footer>
+</form>

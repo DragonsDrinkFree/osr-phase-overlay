@@ -1,0 +1,39 @@
+export const MODULE_ID = "osr-phase-overlay";
+
+export const SETTINGS = Object.freeze({
+  PHASE_CHAIN: "phaseChain",
+  PHASE_CHAIN_MENU: "phaseChainMenu",
+  SHOW_FOR_PLAYERS: "showForPlayers"
+});
+
+export const FLAGS = Object.freeze({
+  ENGINE_STATE: "engineState"
+});
+
+export const PHASE_TYPES = Object.freeze({
+  DECLARATION: "declaration",
+  INITIATIVE: "initiative",
+  BASIC: "basic",
+  SPECIAL: "special",
+  GROUP: "group"
+});
+
+export const SCOPE = Object.freeze({
+  ACTIVE_GROUP: "active-group",
+  ALL: "all",
+  NONE: null
+});
+
+export const HOOKS = Object.freeze({
+  STATE_CHANGED: `${MODULE_ID}.stateChanged`,
+  DECLARATION: `${MODULE_ID}.declaration`
+});
+
+export const NETWORK = Object.freeze({
+  CHANNEL: `module.${MODULE_ID}`,
+  TYPES: Object.freeze({
+    DECLARATION: "declaration"
+  })
+});
+
+export const NO_DECLARATION = null;

@@ -1,0 +1,241 @@
+/* OSR Phase Overlay
+ * Frameless top-center banner showing the full phase chain for the current round.
+ * Past phases render dulled, current is highlighted + slightly larger, future
+ * phases render normally. Modeled on Foundry's #scene-navigation conventions.
+ */
+
+#osr-phase-overlay {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;                     /* above canvas, below modal dialogs */
+  pointer-events: none;            /* canvas drags through gaps; children opt back in */
+  max-width: calc(100vw - 480px);  /* leave room for sidebars */
+
+  /* HandlebarsApplicationMixin strips the template's outer <section>, so these
+   * container rules apply directly to <nav id="osr-phase-overlay">. */
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px 6px;
+  background: rgba(20, 16, 12, 0.78);
+  border: 1px solid var(--color-border-dark, #1f1b16);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  color: var(--color-text-light-highlight, #f0e6d2);
+  font-family: var(--font-primary, "Signika", sans-serif);
+}
+
+#osr-phase-overlay[hidden] { display: none; }
+
+#osr-phase-overlay > * {
+  pointer-events: auto;            /* opt children back in (root nav stays none) */
+}
+
+.osr-phase-overlay__strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: visible;  /* allow declaration-status popover to escape vertically */
+}
+
+.osr-phase-overlay__card {
+  position: relative;               /* anchor for hover popover */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+  transition: opacity 0.15s ease, background 0.15s ease,
+              padding 0.15s ease, font-size 0.15s ease;
+  flex: 0 0 auto;
+}
+
+/* Past — already-resolved phases stay visible but go dull grey.
+ * Opacity/filter are applied to the card's foreground children rather than the card
+ * itself, so the hover popover (a card child) doesn't inherit the faded look. */
+.osr-phase-overlay__card--past {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+.osr-phase-overlay__card--past .osr-phase-overlay__icon,
+.osr-phase-overlay__card--past .osr-phase-overlay__label,
+.osr-phase-overlay__card--past .osr-phase-overlay__group,
+.osr-phase-overlay__card--past .osr-phase-overlay__skipped-note {
+  opacity: 0.45;
+  filter: grayscale(0.9);
+}
+
+/* Current — highlighted and slightly bigger. */
+.osr-phase-overlay__card--current {
+  padding: 9px 14px;
+  background: rgba(170, 70, 50, 0.55);
+  border-color: rgba(255, 180, 120, 0.55);
+  box-shadow: 0 0 10px rgba(255, 140, 90, 0.4) inset,
+              0 2px 8px rgba(255, 140, 90, 0.25);
+  font-weight: 600;
+}
+
+.osr-phase-overlay__card--current .osr-phase-overlay__label { font-size: 14px; }
+.osr-phase-overlay__card--current .osr-phase-overlay__icon  { font-size: 18px; }
+
+/* Future — default appearance (no rule needed; uses base .osr-phase-overlay__card). */
+
+/* Skipped — orthogonal to past/current/future; renders on top of any state. */
+.osr-phase-overlay__card--skipped {
+  opacity: 0.3;
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 255, 255, 0.4);
+  filter: grayscale(0.5);
+}
+
+.osr-phase-overlay__card--empty {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+.osr-phase-overlay__icon {
+  font-size: 16px;
+  flex: 0 0 auto;
+}
+
+.osr-phase-overlay__label {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.osr-phase-overlay__group {
+  font-size: 11px;
+  opacity: 0.75;
+  margin-left: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.osr-phase-overlay__skipped-note {
+  font-size: 10px;
+  opacity: 0.7;
+  margin-left: 6px;
+}
+
+.osr-phase-overlay__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 4px 6px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.osr-phase-overlay__nav:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.osr-phase-overlay__nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Hover popover on declaration cards: combatant-by-combatant declaration status.
+ * Visibility-based instead of display:none so transitions feel smooth and the
+ * popover itself remains hover-target during the fade. */
+.osr-phase-overlay__declarations-status {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 100;
+  margin-top: 4px;
+  min-width: 200px;
+  background: rgba(20, 16, 12, 0.96);
+  border: 1px solid var(--color-border-dark, #1f1b16);
+  border-radius: 6px;
+  padding: 8px 10px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  color: var(--color-text-light-highlight, #f0e6d2);
+  font-weight: normal;
+  text-decoration: none;
+  filter: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease, visibility 0s linear 0.12s;
+}
+
+/* Invisible bridge between card and popover so moving the cursor down doesn't drop hover. */
+.osr-phase-overlay__declarations-status::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 8px;
+}
+
+.osr-phase-overlay__card:hover .osr-phase-overlay__declarations-status,
+.osr-phase-overlay__declarations-status:hover {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.12s ease, visibility 0s;
+}
+
+.osr-phase-overlay__declarations-status header {
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.osr-phase-overlay__declarations-status ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.osr-phase-overlay__declarations-status li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  text-decoration: none;       /* override past/skipped card decorations */
+}
+
+.osr-phase-overlay__declarations-status li.declared {
+  color: #6ee48a;
+}
+
+.osr-phase-overlay__declarations-status li.declared > i {
+  color: #6ee48a;
+}
+
+.osr-phase-overlay__declarations-status li.npc {
+  font-style: italic;
+  opacity: 0.75;
+}
+
+.osr-phase-overlay__declarations-status .name {
+  flex: 1 1 auto;
+}
+
+.osr-phase-overlay__declarations-status .initiative-value {
+  font-weight: 700;
+  min-width: 1.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

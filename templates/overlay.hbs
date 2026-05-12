@@ -1,0 +1,90 @@
+{{!--
+  OSR Phase Overlay banner.
+  Renders the entire current-round phase chain in a horizontal strip pinned to the top
+  center of the viewport. Past phases render dulled, current is highlighted + slightly
+  larger, future phases render normally.
+
+  NOTE: HandlebarsApplicationMixin strips this <section> wrapper when PARTS.banner.root
+  is true (its children become direct children of <nav id="osr-phase-overlay">).
+  Container styling lives on #osr-phase-overlay in overlay.css.
+--}}
+<section class="osr-phase-overlay__inner" aria-label="{{localize 'OSRPHASE.Module.Title'}}">
+
+  {{#if isGM}}
+  <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--back"
+          data-action="back" data-tooltip="{{localize 'OSRPHASE.Overlay.Back'}}"
+          aria-label="{{localize 'OSRPHASE.Overlay.Back'}}"
+          {{#unless canGoBack}}disabled{{/unless}}>
+    <i class="fa-solid fa-chevron-left"></i>
+  </button>
+  {{/if}}
+
+  <ol class="osr-phase-overlay__strip">
+
+    {{#if hasSteps}}
+      {{#each steps as |s|}}
+      <li class="osr-phase-overlay__card osr-phase-overlay__card--{{s.status}}
+                 {{#if s.skipped}}osr-phase-overlay__card--skipped{{/if}}"
+          data-node-id="{{s.nodeId}}"
+          data-context-group="{{s.contextGroupId}}">
+        {{#if s.icon}}<i class="osr-phase-overlay__icon {{s.icon}}"></i>{{/if}}
+        <span class="osr-phase-overlay__label">{{localize s.label}}</span>
+        {{#if s.contextGroupName}}
+          <span class="osr-phase-overlay__group">{{s.contextGroupName}}</span>
+        {{/if}}
+        {{#if s.skipped}}
+          <span class="osr-phase-overlay__skipped-note">{{localize 'OSRPHASE.Overlay.Skipped'}}</span>
+        {{/if}}
+
+        {{#if s.declarationsStatus}}
+        <aside class="osr-phase-overlay__declarations-status" role="tooltip">
+          <header>{{localize 'OSRPHASE.Overlay.DeclarationsHeader'}}</header>
+          <ul>
+            {{#each s.declarationsStatus as |c|}}
+            <li class="{{#if c.declared}}declared{{/if}} {{#unless c.isPC}}npc{{/unless}}">
+              {{#if c.declared}}
+                <i class="fa-solid fa-square-check"></i>
+              {{else}}
+                <i class="fa-regular fa-square"></i>
+              {{/if}}
+              <span class="name">{{c.name}}</span>
+            </li>
+            {{/each}}
+          </ul>
+        </aside>
+        {{/if}}
+
+        {{#if s.initiativeResults}}
+        <aside class="osr-phase-overlay__declarations-status" role="tooltip">
+          <header>{{localize 'OSRPHASE.Overlay.InitiativeHeader'}}</header>
+          <ul>
+            {{#each s.initiativeResults as |r|}}
+            <li>
+              <i class="fa-solid fa-dice-d6"></i>
+              <span class="initiative-value">{{r.initiative}}</span>
+              <span class="name">{{r.name}}</span>
+            </li>
+            {{/each}}
+          </ul>
+        </aside>
+        {{/if}}
+      </li>
+      {{/each}}
+    {{else}}
+    <li class="osr-phase-overlay__card osr-phase-overlay__card--empty">
+      <span class="osr-phase-overlay__label">{{localize 'OSRPHASE.Overlay.NoCombat'}}</span>
+    </li>
+    {{/if}}
+
+  </ol>
+
+  {{#if isGM}}
+  <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--advance"
+          data-action="advance" data-tooltip="{{localize 'OSRPHASE.Overlay.Advance'}}"
+          aria-label="{{localize 'OSRPHASE.Overlay.Advance'}}"
+          {{#unless canAdvance}}disabled{{/unless}}>
+    <i class="fa-solid fa-chevron-right"></i>
+  </button>
+  {{/if}}
+
+</section>
