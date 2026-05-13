@@ -54,8 +54,8 @@
 }
 
 .osr-tracker__group--active > .osr-tracker__group-header {
-  background: rgba(170, 70, 50, 0.45);
-  border-bottom-color: rgba(255, 180, 120, 0.35);
+  background: color-mix(in srgb, var(--group-color, #888888) 30%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--group-color, #888888) 50%, transparent);
 }
 
 .osr-tracker__group--unassigned > .osr-tracker__group-header {
