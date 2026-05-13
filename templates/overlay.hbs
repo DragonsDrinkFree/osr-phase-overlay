@@ -11,13 +11,14 @@
 --}}
 <section class="osr-phase-overlay__inner" aria-label="{{localize 'OSRPHASE.Module.Title'}}">
 
-  {{#if isGM}}
-  <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--back"
-          data-action="back" data-tooltip="{{localize 'OSRPHASE.Overlay.Back'}}"
-          aria-label="{{localize 'OSRPHASE.Overlay.Back'}}"
-          {{#unless canGoBack}}disabled{{/unless}}>
-    <i class="fa-solid fa-chevron-left"></i>
-  </button>
+  <div class="osr-phase-overlay__strip-row">
+
+  {{#if hasMultipleCombats}}
+  <select class="osr-phase-overlay__combat-picker" title="{{localize 'OSRPHASE.Overlay.SwitchCombat'}}">
+    {{#each combats as |c|}}
+    <option value="{{c.id}}"{{#if c.isCurrent}} selected{{/if}}>{{c.name}}</option>
+    {{/each}}
+  </select>
   {{/if}}
 
   <ol class="osr-phase-overlay__strip">
@@ -101,13 +102,31 @@
 
   </ol>
 
+  </div>{{!-- /.osr-phase-overlay__strip-row --}}
+
   {{#if isGM}}
-  <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--advance"
-          data-action="advance" data-tooltip="{{localize 'OSRPHASE.Overlay.Advance'}}"
-          aria-label="{{localize 'OSRPHASE.Overlay.Advance'}}"
-          {{#unless canAdvance}}disabled{{/unless}}>
-    <i class="fa-solid fa-chevron-right"></i>
-  </button>
+  <div class="osr-phase-overlay__controls">
+    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--prev-round"
+            data-action="prevRound" data-tooltip="{{localize 'OSRPHASE.Overlay.PrevRound'}}"
+            {{#unless canPrevRound}}disabled{{/unless}}>
+      <i class="fa-solid fa-chevrons-left"></i>
+    </button>
+    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--back"
+            data-action="back" data-tooltip="{{localize 'OSRPHASE.Overlay.Back'}}"
+            {{#unless canGoBack}}disabled{{/unless}}>
+      <i class="fa-solid fa-chevron-left"></i>
+    </button>
+    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--advance"
+            data-action="advance" data-tooltip="{{localize 'OSRPHASE.Overlay.Advance'}}"
+            {{#unless canAdvance}}disabled{{/unless}}>
+      <i class="fa-solid fa-chevron-right"></i>
+    </button>
+    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--next-round"
+            data-action="nextRound" data-tooltip="{{localize 'OSRPHASE.Overlay.NextRound'}}"
+            {{#unless canNextRound}}disabled{{/unless}}>
+      <i class="fa-solid fa-chevrons-right"></i>
+    </button>
+  </div>
   {{/if}}
 
 </section>

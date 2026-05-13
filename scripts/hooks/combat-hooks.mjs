@@ -10,22 +10,28 @@ async function createDefaultGroups(combat) {
   catch ( _err ) { defs = DEFAULT_GROUP_DEFINITIONS; }
   if ( !defs?.length ) return;
 
-  // Create ALL configured groups (including no-rule ones for manual assignment)
-  const created = await combat.createEmbeddedDocuments(
-    "CombatantGroup",
-    defs.map(g => ({
-      name: g.name.startsWith("OSRPHASE.") ? game.i18n.localize(g.name) : g.name,
-      flags: { [MODULE_ID]: { [FLAGS.GROUP_COLOR]: g.color } }
-    }))
-  );
+  // Create groups one-at-a-time so the def→group mapping is unambiguous.
+  // Batching via createEmbeddedDocuments does not guarantee the return array
+  // preserves input order (Foundry may sort by _id), which would silently
+  // assign combatants to the wrong groups.
+  const defToGroup = new Map();
+  for ( const def of defs ) {
+    const [group] = await combat.createEmbeddedDocuments("CombatantGroup", [{
+      name: def.name.startsWith("OSRPHASE.") ? game.i18n.localize(def.name) : def.name,
+      flags: { [MODULE_ID]: { [FLAGS.GROUP_COLOR]: def.color } }
+    }]);
+    defToGroup.set(def.id, group);
+  }
 
   // Auto-assign combatants — first matching group wins (groups ordered by priority)
   const assignments = new Map(); // combatantId → groupId
-  for ( const [i, def] of defs.entries() ) {
+  for ( const def of defs ) {
     if ( !def.rules?.length ) continue;
+    const group = defToGroup.get(def.id);
+    if ( !group ) continue;
     for ( const combatant of combat.combatants ) {
       if ( !assignments.has(combatant.id) && matchesCombatant(combatant, def) ) {
-        assignments.set(combatant.id, created[i].id);
+        assignments.set(combatant.id, group.id);
       }
     }
   }
@@ -67,8 +73,15 @@ export function registerCombatHooks(getOverlay) {
     getOverlay().refresh();
   });
 
+  Hooks.on("createCombat", () => {
+    getOverlay().refresh(); // update dropdown when a new combat is added
+  });
+
   Hooks.on("updateCombat", (combat, changes, _options, _userId) => {
-    if ( phaseEngine.combat !== combat ) phaseEngine.bind(combat);
+    // Don't let a different combat's update hijack the engine binding —
+    // the user may be deliberately viewing a specific combat.
+    if ( phaseEngine.combat && phaseEngine.combat !== combat ) return;
+    if ( !phaseEngine.combat ) phaseEngine.bind(combat);
     const ourFlagChanged = foundry.utils.hasProperty(changes, `flags.${MODULE_ID}`);
     if ( ourFlagChanged ) {
       getOverlay().refresh();
@@ -82,8 +95,8 @@ export function registerCombatHooks(getOverlay) {
   Hooks.on("deleteCombat", async (combat, _options, _userId) => {
     if ( phaseEngine.combat === combat ) {
       await phaseEngine.teardown();
-      getOverlay().refresh();
     }
+    getOverlay().refresh(); // always refresh — dropdown must remove the deleted entry
   });
 
   // Re-expand on group membership/initiative changes.

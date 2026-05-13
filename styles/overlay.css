@@ -16,8 +16,9 @@
   /* HandlebarsApplicationMixin strips the template's outer <section>, so these
    * container rules apply directly to <nav id="osr-phase-overlay">. */
   display: flex;
+  flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: 0;
   padding: 4px 6px;
   background: rgba(20, 16, 12, 0.78);
   border: 1px solid var(--color-border-dark, #1f1b16);
@@ -31,6 +32,33 @@
 
 #osr-phase-overlay > * {
   pointer-events: auto;            /* opt children back in (root nav stays none) */
+}
+
+/* Row that holds the optional combat picker and the phase strip side-by-side */
+.osr-phase-overlay__strip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Combat selector — only rendered when 2+ combats exist */
+.osr-phase-overlay__combat-picker {
+  flex: 0 0 auto;
+  max-width: 130px;
+  padding: 3px 6px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  color: var(--color-text-light-highlight, #f0e6d2);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.osr-phase-overlay__combat-picker:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.4);
 }
 
 .osr-phase-overlay__strip {
@@ -179,6 +207,32 @@
 .osr-phase-overlay__card--separator.osr-phase-overlay__card--past {
   opacity: 0.35;
   filter: grayscale(0.75);
+}
+
+/* -------------------------------------------- */
+/*  Past-phase compression                      */
+/* -------------------------------------------- */
+
+/* Collapse resolved phases to icon-only — text is hidden, icon remains. */
+.osr-phase-overlay__card--past .osr-phase-overlay__card-text {
+  display: none;
+}
+
+.osr-phase-overlay__card--past {
+  padding: 6px 8px;
+}
+
+/* -------------------------------------------- */
+/*  Controls row                                */
+/* -------------------------------------------- */
+
+.osr-phase-overlay__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .osr-phase-overlay__nav {

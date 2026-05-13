@@ -23,6 +23,10 @@
 
   "OSRPHASE.Overlay.Advance": "Advance Phase",
   "OSRPHASE.Overlay.Back": "Previous Phase",
+  "OSRPHASE.Overlay.PrevRound": "Previous Round",
+  "OSRPHASE.Overlay.NextRound": "Next Round",
+  "OSRPHASE.Overlay.SwitchCombat": "Switch Combat",
+  "OSRPHASE.Overlay.UnnamedCombat": "Unnamed Combat",
   "OSRPHASE.Overlay.Declare": "Declare Action",
   "OSRPHASE.Overlay.Skipped": "Skipped (no declaration)",
   "OSRPHASE.Overlay.NoCombat": "No active combat.",

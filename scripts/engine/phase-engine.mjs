@@ -26,6 +26,21 @@ export class PhaseEngine {
 
   get state() { return getEngineState(this.#combat); }
 
+  /**
+   * Switch the engine to a different combat, initialising state if necessary.
+   * Emits STATE_CHANGED so the overlay and any other listeners refresh.
+   * Safe to call for both GMs and players; non-GMs skip the write path.
+   */
+  async switchCombat(combat) {
+    this.bind(combat ?? null);
+    if ( !combat ) { this.#emit(); return; }
+    if ( !game.user.isGM ) { this.#emit(); return; }
+    if ( !this.state ) {
+      await setEngineState(combat, this.#makeInitialState(combat));
+    }
+    await this.rebuildExpansion(); // emits STATE_CHANGED at the end
+  }
+
   async initializeForCombat(combat) {
     this.bind(combat);
     if ( !getEngineState(combat) ) {

@@ -166,6 +166,12 @@ export class OSRCombatTracker extends CombatTracker {
       this.#stateChangedHookId = Hooks.on(HOOKS.STATE_CHANGED, () => this.render());
     }
 
+    // When the user switches between combats in the tracker, sync the engine + overlay.
+    const viewed = this.viewed;
+    if ( viewed && viewed !== phaseEngine.combat ) {
+      phaseEngine.switchCombat(viewed); // async; overlay re-renders via STATE_CHANGED
+    }
+
     this.#wirePickers();
   }
 
