@@ -1,13 +1,16 @@
 export const MODULE_ID = "osr-phase-overlay";
 
 export const SETTINGS = Object.freeze({
-  PHASE_CHAIN: "phaseChain",
-  PHASE_CHAIN_MENU: "phaseChainMenu",
-  SHOW_FOR_PLAYERS: "showForPlayers"
+  PHASE_CHAIN:         "phaseChain",
+  PHASE_CHAIN_MENU:    "phaseChainMenu",
+  SHOW_FOR_PLAYERS:    "showForPlayers",
+  DEFAULT_GROUPS:      "defaultGroups",
+  DEFAULT_GROUPS_MENU: "defaultGroupsMenu"
 });
 
 export const FLAGS = Object.freeze({
-  ENGINE_STATE: "engineState"
+  ENGINE_STATE: "engineState",
+  GROUP_COLOR:  "groupColor"
 });
 
 export const PHASE_TYPES = Object.freeze({

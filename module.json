@@ -20,7 +20,9 @@
     "scripts/module.mjs"
   ],
   "styles": [
-    "styles/overlay.css"
+    "styles/overlay.css",
+    "styles/tracker.css",
+    "styles/default-groups-menu.css"
   ],
   "languages": [
     {

@@ -1,0 +1,312 @@
+/* OSR Combat Tracker
+ * Group-based layout replacing Foundry's sequential turn tracker.
+ * All rules are scoped to .osr-tracker__* to avoid conflicts with native styles.
+ */
+
+/* -------------------------------------------- */
+/*  Body wrapper (single root element required) */
+/* -------------------------------------------- */
+
+.osr-tracker__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+}
+
+/* -------------------------------------------- */
+/*  Phase banner                                */
+/* -------------------------------------------- */
+
+.osr-tracker__phase-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  margin: 0 0 4px;
+  background: rgba(170, 70, 50, 0.4);
+  border-bottom: 1px solid rgba(255, 180, 120, 0.3);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-light-highlight, #f0e6d2);
+}
+
+/* -------------------------------------------- */
+/*  Group sections                              */
+/* -------------------------------------------- */
+
+.osr-tracker__group {
+  margin-bottom: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  overflow: visible;
+}
+
+.osr-tracker__group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 4px 4px 0 0;
+  border-left: 3px solid var(--group-color, transparent);
+}
+
+.osr-tracker__group--active > .osr-tracker__group-header {
+  background: rgba(170, 70, 50, 0.45);
+  border-bottom-color: rgba(255, 180, 120, 0.35);
+}
+
+.osr-tracker__group--unassigned > .osr-tracker__group-header {
+  background: rgba(255, 255, 255, 0.02);
+  border-style: dashed;
+}
+
+.osr-tracker__group-name {
+  flex: 1 1 auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-light-highlight, #f0e6d2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.osr-tracker__group-init {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f0c060;
+  flex: 0 0 auto;
+}
+
+.osr-tracker__group-controls {
+  display: flex;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+/* -------------------------------------------- */
+/*  Combatant rows                              */
+/* -------------------------------------------- */
+
+.osr-tracker__combatant-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.osr-tracker__combatant {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  min-height: 36px;
+}
+
+.osr-tracker__combatant:last-child {
+  border-bottom: none;
+}
+
+.osr-tracker__combatant.hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.osr-tracker__combatant--defeated {
+  opacity: 0.45;
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 255, 255, 0.5);
+}
+
+.osr-tracker__combatant--hidden {
+  opacity: 0.6;
+  font-style: italic;
+}
+
+.osr-tracker__combatant--pending {
+  background: rgba(200, 140, 40, 0.08);
+}
+
+.osr-tracker__combatant-img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.osr-tracker__combatant-name {
+  flex: 1 1 auto;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.osr-tracker__declaration {
+  font-size: 11px;
+  color: #6ee48a;
+  flex: 0 1 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.osr-tracker__pending {
+  font-size: 13px;
+  color: #c8a030;
+  flex: 0 0 auto;
+}
+
+.osr-tracker__combatant-empty {
+  padding: 5px 10px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+/* -------------------------------------------- */
+/*  Combatant controls (GM only)               */
+/* -------------------------------------------- */
+
+.osr-tracker__combatant-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+
+.osr-tracker__combatant:hover .osr-tracker__combatant-controls {
+  opacity: 1;
+}
+
+/* -------------------------------------------- */
+/*  Small icon buttons                         */
+/* -------------------------------------------- */
+
+.osr-tracker__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.osr-tracker__icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--color-text-light-highlight, #f0e6d2);
+}
+
+.osr-tracker__icon-btn--danger:hover {
+  background: rgba(160, 40, 40, 0.5);
+  border-color: rgba(200, 80, 80, 0.5);
+  color: #f0a0a0;
+}
+
+/* -------------------------------------------- */
+/*  Group assignment dropdown                  */
+/* -------------------------------------------- */
+
+.osr-tracker__assign-select {
+  font-size: 11px;
+  padding: 1px 3px;
+  max-width: 80px;
+  height: 22px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+  color: var(--color-text-light-highlight, #f0e6d2);
+  cursor: pointer;
+}
+
+.osr-tracker__assign-select:focus {
+  outline: 1px solid rgba(255, 180, 120, 0.5);
+}
+
+/* -------------------------------------------- */
+/*  Add Group button                           */
+/* -------------------------------------------- */
+
+.osr-tracker__add-group {
+  padding: 5px 4px 2px;
+}
+
+.osr-tracker__add-group-btn {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  background: transparent;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  font-size: 12px;
+  text-align: center;
+  transition: background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+}
+
+.osr-tracker__add-group-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: var(--color-text-light-highlight, #f0e6d2);
+}
+
+/* -------------------------------------------- */
+/*  Empty state                                */
+/* -------------------------------------------- */
+
+.osr-tracker__empty {
+  padding: 20px 12px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.35);
+  font-style: italic;
+  font-size: 13px;
+}
+
+/* -------------------------------------------- */
+/*  Footer                                     */
+/* -------------------------------------------- */
+
+.osr-tracker__footer {
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+.osr-tracker__footer-btn {
+  flex: 1 1 auto;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-text-light-highlight, #f0e6d2);
+  transition: background 0.1s ease;
+}
+
+.osr-tracker__footer-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.osr-tracker__footer-btn--danger {
+  border-color: rgba(200, 80, 80, 0.4);
+  background: rgba(140, 30, 30, 0.45);
+}
+
+.osr-tracker__footer-btn--danger:hover {
+  background: rgba(160, 40, 40, 0.65);
+}

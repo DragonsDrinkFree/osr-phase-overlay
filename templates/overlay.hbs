@@ -1,8 +1,9 @@
 {{!--
   OSR Phase Overlay banner.
-  Renders the entire current-round phase chain in a horizontal strip pinned to the top
-  center of the viewport. Past phases render dulled, current is highlighted + slightly
-  larger, future phases render normally.
+  Renders a windowed view of the phase chain:
+    – Before initiative: only pre-group steps (Declarations, Initiative)
+    – During a group: that group's non-skipped steps + a pill for the next group
+    – Past groups: compressed to a single coloured separator pill
 
   NOTE: HandlebarsApplicationMixin strips this <section> wrapper when PARTS.banner.root
   is true (its children become direct children of <nav id="osr-phase-overlay">).
@@ -23,26 +24,45 @@
 
     {{#if hasSteps}}
       {{#each steps as |s|}}
-      <li class="osr-phase-overlay__card osr-phase-overlay__card--{{s.status}}
-                 {{#if s.skipped}}osr-phase-overlay__card--skipped{{/if}}"
+
+      {{#if s.isGroupSeparator}}
+      {{!-- Compressed group pill — past groups or the "next up" group --}}
+      <li class="osr-phase-overlay__card osr-phase-overlay__card--separator osr-phase-overlay__card--{{s.status}}"
+          data-group-id="{{s.groupId}}"
+          data-group-index="{{s.groupIndex}}"
+          {{#if s.groupColor}}style="--group-color: {{s.groupColor}}"{{/if}}>
+        <span class="osr-phase-overlay__label">{{s.label}}</span>
+      </li>
+
+      {{else}}
+      {{!-- Regular phase card --}}
+      <li class="osr-phase-overlay__card osr-phase-overlay__card--{{s.status}}{{#if s.skipped}} osr-phase-overlay__card--skipped{{/if}}"
           data-node-id="{{s.nodeId}}"
-          data-context-group="{{s.contextGroupId}}">
+          data-context-group="{{s.contextGroupId}}"
+          {{#if s.hasGroup}}data-group-index="{{s.groupIndex}}"{{/if}}
+          {{#if s.groupColor}}style="--group-color: {{s.groupColor}}"{{/if}}>
+
         {{#if s.icon}}<i class="osr-phase-overlay__icon {{s.icon}}"></i>{{/if}}
-        <span class="osr-phase-overlay__label">{{localize s.label}}</span>
-        {{#if s.contextGroupName}}
+
+        <span class="osr-phase-overlay__card-text">
+          <span class="osr-phase-overlay__label">{{localize s.label}}</span>
+          {{#if s.contextGroupName}}
           <span class="osr-phase-overlay__group">{{s.contextGroupName}}</span>
-        {{/if}}
-        {{#if s.skipped}}
+          {{/if}}
+          {{#if s.skipped}}
           <span class="osr-phase-overlay__skipped-note">{{localize 'OSRPHASE.Overlay.Skipped'}}</span>
-        {{/if}}
+          {{/if}}
+        </span>
 
         {{#if s.declarationsStatus}}
         <aside class="osr-phase-overlay__declarations-status" role="tooltip">
           <header>{{localize 'OSRPHASE.Overlay.DeclarationsHeader'}}</header>
           <ul>
             {{#each s.declarationsStatus as |c|}}
-            <li class="{{#if c.declared}}declared{{/if}} {{#unless c.isPC}}npc{{/unless}}">
-              {{#if c.declared}}
+            <li class="{{#if c.declared}}declared{{/if}} {{#if c.isGMRow}}gm-row{{/if}} {{#unless c.isPC}}npc{{/unless}}">
+              {{#if c.isGMRow}}
+                <i class="fa-solid fa-chess-rook"></i>
+              {{else if c.declared}}
                 <i class="fa-solid fa-square-check"></i>
               {{else}}
                 <i class="fa-regular fa-square"></i>
@@ -68,7 +88,10 @@
           </ul>
         </aside>
         {{/if}}
+
       </li>
+      {{/if}}
+
       {{/each}}
     {{else}}
     <li class="osr-phase-overlay__card osr-phase-overlay__card--empty">

@@ -1,0 +1,238 @@
+import { MODULE_ID, HOOKS, PHASE_TYPES, FLAGS } from "../const.mjs";
+import { phaseEngine } from "../engine/phase-engine.mjs";
+
+const CombatTracker = foundry.applications.sidebar.tabs.CombatTracker;
+
+export class OSRCombatTracker extends CombatTracker {
+
+  static DEFAULT_OPTIONS = {
+    actions: {
+      createGroup:         OSRCombatTracker._onCreateGroup,
+      deleteGroup:         OSRCombatTracker._onDeleteGroup,
+      rollGroupInitiative: OSRCombatTracker._onRollGroupInitiative,
+      startCombat:         OSRCombatTracker._onStartCombat,
+      endCombat:           OSRCombatTracker._onEndCombat
+    }
+  };
+
+  static PARTS = {
+    header:  CombatTracker.PARTS.header,
+    tracker: {
+      template: `modules/${MODULE_ID}/templates/combat-tracker.hbs`,
+      scrollable: [""]
+    },
+    footer: {
+      template: `modules/${MODULE_ID}/templates/combat-tracker-footer.hbs`
+    }
+  };
+
+  /** @type {number|null} */
+  #stateChangedHookId = null;
+
+  /* -------------------------------------------- */
+  /*  Context Preparation                         */
+  /* -------------------------------------------- */
+
+  /** @override */
+  async _prepareCombatContext(context, options) {
+    await super._prepareCombatContext(context, options);
+    context.isGM = game.user.isGM;
+  }
+
+  /** @override */
+  async _prepareTrackerContext(context, options) {
+    const combat = this.viewed;
+    context.isGM = game.user.isGM;
+    context.hasCombat = !!combat;
+
+    if ( !combat ) return;
+
+    // Phase info from engine
+    const isBound = phaseEngine.combat === combat;
+    const engineState = isBound ? phaseEngine.state : null;
+    const currentStep = isBound ? phaseEngine.current() : null;
+    context.currentPhase = currentStep ? {
+      label: game.i18n.localize(currentStep.label ?? ""),
+      icon: currentStep.icon ?? null,
+      type: currentStep.type
+    } : null;
+
+    const declarations = engineState?.declarations ?? {};
+    const isDeclarationPhase = currentStep?.type === PHASE_TYPES.DECLARATION;
+    const activeGroupId = currentStep?.contextGroupId ?? null;
+
+    // Group options for assignment dropdowns (unassigned first) — ALL groups, including empty ones.
+    const allGroupDocs = Array.from(combat.groups ?? []);
+    context.groupOptions = [
+      { value: "", label: game.i18n.localize("OSRPHASE.Tracker.Unassigned") },
+      ...allGroupDocs.map(g => ({ value: g.id, label: g.name }))
+    ];
+
+    // Group sections — only non-empty groups are displayed.
+    // Use group.members (populated during _prepareGroup) rather than comparing c.group directly:
+    // _prepareGroup replaces the DocumentIdField string with the resolved CombatantGroup document.
+    const groupDocs = allGroupDocs.filter(g => (g.members?.size ?? 0) > 0);
+    context.groups = await Promise.all(groupDocs.map(async group => ({
+      id: group.id,
+      name: group.name,
+      initiative: group.initiative ?? null,
+      isActive: group.id === activeGroupId,
+      canRollInit: game.user.isGM && !!combat.started,
+      color: group.getFlag(MODULE_ID, FLAGS.GROUP_COLOR) ?? null,
+      combatants: await Promise.all(
+        [...(group.members ?? [])].map(c => this.#prepareCombatantShape(c, declarations, isDeclarationPhase))
+      )
+    })));
+
+    // Combatants with no group — use _source.group (raw string ID) to avoid the same issue.
+    context.unassigned = await Promise.all(
+      combat.combatants
+        .filter(c => !c._source.group)
+        .map(c => this.#prepareCombatantShape(c, declarations, isDeclarationPhase))
+    );
+  }
+
+  async #prepareCombatantShape(combatant, declarations, isDeclarationPhase) {
+    const { id, name, isDefeated, hidden, isOwner } = combatant;
+    const img = await this._getCombatantThumbnail(combatant);
+    const hasDeclared = id in declarations;
+    const isPC = !!combatant.actor?.hasPlayerOwner;
+
+    let declaration = null;
+    if ( hasDeclared ) {
+      const actions = declarations[id] ?? [];
+      declaration = actions.length
+        ? actions.map(aid => this.#resolveActionLabel(aid)).join(", ")
+        : game.i18n.localize("OSRPHASE.Declaration.None");
+    }
+
+    return {
+      id, name, img, isDefeated, hidden, isOwner, isPC,
+      groupId: combatant._source.group ?? "",
+      declaration,
+      hasDeclared,
+      isPending: isDeclarationPhase && !hasDeclared && isPC
+    };
+  }
+
+  #resolveActionLabel(actionId) {
+    for ( const node of phaseEngine.chain ?? [] ) {
+      const action = node.actions?.find(a => a.id === actionId);
+      if ( action ) return game.i18n.localize(action.label);
+    }
+    return actionId;
+  }
+
+  /* -------------------------------------------- */
+  /*  Rendering                                   */
+  /* -------------------------------------------- */
+
+  /**
+   * Override to guard against null element and use our combatant selector instead of
+   * the native `.combatant[data-combatant-id]` which doesn't exist in our template.
+   * @override
+   */
+  hoverCombatant(combatant, hover) {
+    const trackers = [this.element];
+    if ( this.popout?.rendered ) trackers.push(this.popout.element);
+    for ( const tracker of trackers ) {
+      if ( !tracker ) continue;
+      const li = tracker.querySelector(`.osr-tracker__combatant[data-combatant-id="${combatant.id}"]`);
+      li?.classList.toggle("hover", hover);
+    }
+  }
+
+  /** @override */
+  async _onRender(context, options) {
+    // Native CombatTracker._onRender queries for DOM elements that only exist in the
+    // vanilla template. Swallow the error so our wiring below always runs.
+    try {
+      await super._onRender(context, options);
+    } catch (_err) { /* expected — native tracker DOM not present */ }
+
+    if ( !this.element ) return;
+
+    if ( this.#stateChangedHookId === null ) {
+      this.#stateChangedHookId = Hooks.on(HOOKS.STATE_CHANGED, () => this.render());
+    }
+
+    // Wire assignment dropdowns; value must be set in JS since option selection
+    // can't be cleanly done in Handlebars without a registered eq helper.
+    for ( const sel of this.element.querySelectorAll(".osr-tracker__assign-select") ) {
+      const combatant = this.viewed?.combatants.get(sel.dataset.combatantId);
+      if ( combatant ) sel.value = combatant.group ?? "";
+      sel.addEventListener("change", e => this.#handleAssignChange(e));
+    }
+  }
+
+  /** @override */
+  _onClose(options) {
+    if ( this.#stateChangedHookId !== null ) {
+      Hooks.off(HOOKS.STATE_CHANGED, this.#stateChangedHookId);
+      this.#stateChangedHookId = null;
+    }
+    super._onClose(options);
+  }
+
+  async #handleAssignChange(event) {
+    const sel = event.currentTarget;
+    const combatantId = sel.dataset.combatantId;
+    const groupId = sel.value || null;
+    if ( !combatantId || !this.viewed ) return;
+    await this.viewed.updateEmbeddedDocuments("Combatant", [{ _id: combatantId, group: groupId }]);
+  }
+
+  /* -------------------------------------------- */
+  /*  Action Handlers                             */
+  /* -------------------------------------------- */
+
+  static async _onCreateGroup(_event, _target) {
+    const combat = this.viewed;
+    if ( !combat ) return;
+    await combat.createEmbeddedDocuments("CombatantGroup", [{
+      name: game.i18n.localize("OSRPHASE.Tracker.NewGroup")
+    }]);
+  }
+
+  static async _onDeleteGroup(_event, target) {
+    const groupId = target.closest("[data-group-id]")?.dataset.groupId;
+    if ( !groupId || !this.viewed ) return;
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("OSRPHASE.Tracker.DeleteGroupTitle") },
+      content: `<p>${game.i18n.localize("OSRPHASE.Tracker.DeleteGroupConfirm")}</p>`
+    });
+    if ( !confirmed ) return;
+    const members = this.viewed.combatants.filter(c => c.group === groupId);
+    if ( members.length ) {
+      await this.viewed.updateEmbeddedDocuments("Combatant",
+        members.map(c => ({ _id: c.id, group: null }))
+      );
+    }
+    await this.viewed.deleteEmbeddedDocuments("CombatantGroup", [groupId]);
+  }
+
+  static async _onRollGroupInitiative(_event, target) {
+    const groupId = target.closest("[data-group-id]")?.dataset.groupId;
+    if ( !groupId || !this.viewed ) return;
+    const group = this.viewed.groups.get(groupId);
+    if ( !group ) return;
+
+    const initNode = (phaseEngine.chain ?? []).find(n => n.type === PHASE_TYPES.INITIATIVE);
+    const formula = initNode?.formula ?? "1d6";
+
+    const roll = await new Roll(formula).evaluate();
+    await group.update({ initiative: roll.total });
+    await roll.toMessage({
+      flavor: game.i18n.format("OSRPHASE.Tracker.InitiativeRoll", { name: group.name })
+    });
+    if ( phaseEngine.combat === this.viewed ) await phaseEngine.rebuildExpansion();
+  }
+
+  static async _onStartCombat(_event, _target) {
+    await this.viewed?.startCombat();
+  }
+
+  static async _onEndCombat(_event, _target) {
+    await this.viewed?.endCombat();
+  }
+}

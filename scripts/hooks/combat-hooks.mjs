@@ -1,5 +1,37 @@
-import { MODULE_ID, HOOKS } from "../const.mjs";
+import { MODULE_ID, HOOKS, SETTINGS, FLAGS } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
+import { DEFAULT_GROUP_DEFINITIONS, matchesCombatant } from "../engine/default-groups.mjs";
+
+async function createDefaultGroups(combat) {
+  if ( !combat.combatants.size || combat.groups.size > 0 ) return;
+
+  let defs;
+  try { defs = game.settings.get(MODULE_ID, SETTINGS.DEFAULT_GROUPS); }
+  catch ( _err ) { defs = DEFAULT_GROUP_DEFINITIONS; }
+  if ( !defs?.length ) return;
+
+  // Create ALL configured groups (including no-rule ones for manual assignment)
+  const created = await combat.createEmbeddedDocuments(
+    "CombatantGroup",
+    defs.map(g => ({
+      name: g.name.startsWith("OSRPHASE.") ? game.i18n.localize(g.name) : g.name,
+      flags: { [MODULE_ID]: { [FLAGS.GROUP_COLOR]: g.color } }
+    }))
+  );
+
+  // Auto-assign combatants — first matching group wins (groups ordered by priority)
+  const assignments = new Map(); // combatantId → groupId
+  for ( const [i, def] of defs.entries() ) {
+    if ( !def.rules?.length ) continue;
+    for ( const combatant of combat.combatants ) {
+      if ( !assignments.has(combatant.id) && matchesCombatant(combatant, def) ) {
+        assignments.set(combatant.id, created[i].id);
+      }
+    }
+  }
+  const updates = [...assignments.entries()].map(([_id, group]) => ({ _id, group }));
+  if ( updates.length ) await combat.updateEmbeddedDocuments("Combatant", updates);
+}
 
 /**
  * Wire Foundry Combat hooks to the phase engine and overlay.
@@ -10,8 +42,12 @@ import { phaseEngine } from "../engine/phase-engine.mjs";
 export function registerCombatHooks(getOverlay) {
 
   Hooks.on("combatStart", async (combat, _updateData) => {
-    if ( game.user.isGM ) await phaseEngine.initializeForCombat(combat);
-    else phaseEngine.bind(combat);
+    if ( game.user.isGM ) {
+      await createDefaultGroups(combat);
+      await phaseEngine.initializeForCombat(combat);
+    } else {
+      phaseEngine.bind(combat);
+    }
     getOverlay().refresh();
   });
 

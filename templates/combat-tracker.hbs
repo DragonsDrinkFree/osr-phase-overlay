@@ -1,0 +1,141 @@
+{{!--
+  OSR Combat Tracker body.
+  ALL content must be wrapped in a single root <div> — HandlebarsApplicationMixin
+  requires exactly one root element per template part (throws otherwise).
+--}}
+<div class="osr-tracker__body">
+
+  {{#if currentPhase}}
+  <div class="osr-tracker__phase-banner">
+    {{#if currentPhase.icon}}<i class="{{currentPhase.icon}}"></i>{{/if}}
+    <span>{{currentPhase.label}}</span>
+  </div>
+  {{/if}}
+
+  {{#if hasCombat}}
+
+    {{#each groups as |g|}}
+    <section class="osr-tracker__group{{#if g.isActive}} osr-tracker__group--active{{/if}}"
+             data-group-id="{{g.id}}"
+             {{#if g.color}}style="--group-color: {{g.color}}"{{/if}}>
+      <header class="osr-tracker__group-header">
+        <span class="osr-tracker__group-name">{{g.name}}</span>
+        {{#if g.initiative}}
+        <span class="osr-tracker__group-init">
+          <i class="fa-solid fa-dice-d6"></i> {{g.initiative}}
+        </span>
+        {{/if}}
+        {{#if @root.isGM}}
+        <span class="osr-tracker__group-controls">
+          {{#if g.canRollInit}}
+          <button type="button" class="osr-tracker__icon-btn" data-action="rollGroupInitiative"
+                  data-group-id="{{g.id}}" data-tooltip="{{localize 'OSRPHASE.Tracker.RollInit'}}">
+            <i class="fa-solid fa-dice"></i>
+          </button>
+          {{/if}}
+          <button type="button" class="osr-tracker__icon-btn osr-tracker__icon-btn--danger"
+                  data-action="deleteGroup" data-group-id="{{g.id}}"
+                  data-tooltip="{{localize 'OSRPHASE.Tracker.DeleteGroup'}}">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </span>
+        {{/if}}
+      </header>
+
+      <ol class="osr-tracker__combatant-list">
+        {{#each g.combatants as |c|}}
+        <li class="osr-tracker__combatant{{#if c.isDefeated}} osr-tracker__combatant--defeated{{/if}}{{#if c.isPending}} osr-tracker__combatant--pending{{/if}}{{#if c.hidden}} osr-tracker__combatant--hidden{{/if}}"
+            data-combatant-id="{{c.id}}">
+          <img class="osr-tracker__combatant-img" src="{{c.img}}" alt="{{c.name}}">
+          <span class="osr-tracker__combatant-name">{{c.name}}</span>
+          {{#if c.declaration}}
+          <span class="osr-tracker__declaration" data-tooltip="{{c.declaration}}">{{c.declaration}}</span>
+          {{else if c.isPending}}
+          <span class="osr-tracker__pending" data-tooltip="{{localize 'OSRPHASE.Tracker.PendingDeclaration'}}">
+            <i class="fa-solid fa-hourglass-half"></i>
+          </span>
+          {{/if}}
+          {{#if @root.isGM}}
+          <span class="osr-tracker__combatant-controls">
+            <button type="button" class="osr-tracker__icon-btn" data-action="panToCombatant"
+                    data-tooltip="{{localize 'COMBAT.PanToToken'}}">
+              <i class="fa-solid fa-crosshairs"></i>
+            </button>
+            <button type="button" class="osr-tracker__icon-btn" data-action="toggleDefeated"
+                    data-tooltip="{{localize 'COMBAT.ToggleDefeated'}}">
+              <i class="fa-solid fa-skull"></i>
+            </button>
+            <select class="osr-tracker__assign-select" data-combatant-id="{{c.id}}"
+                    data-tooltip="{{localize 'OSRPHASE.Tracker.AssignGroup'}}">
+              {{#each @root.groupOptions as |opt|}}
+              <option value="{{opt.value}}">{{opt.label}}</option>
+              {{/each}}
+            </select>
+          </span>
+          {{/if}}
+        </li>
+        {{/each}}
+        {{#unless g.combatants.length}}
+        <li class="osr-tracker__combatant-empty">
+          <em>{{localize 'OSRPHASE.Tracker.GroupEmpty'}}</em>
+        </li>
+        {{/unless}}
+      </ol>
+    </section>
+    {{/each}}
+
+    {{#if unassigned.length}}
+    <section class="osr-tracker__group osr-tracker__group--unassigned">
+      <header class="osr-tracker__group-header">
+        <span class="osr-tracker__group-name">{{localize 'OSRPHASE.Tracker.Unassigned'}}</span>
+      </header>
+      <ol class="osr-tracker__combatant-list">
+        {{#each unassigned as |c|}}
+        <li class="osr-tracker__combatant{{#if c.isDefeated}} osr-tracker__combatant--defeated{{/if}}{{#if c.isPending}} osr-tracker__combatant--pending{{/if}}{{#if c.hidden}} osr-tracker__combatant--hidden{{/if}}"
+            data-combatant-id="{{c.id}}">
+          <img class="osr-tracker__combatant-img" src="{{c.img}}" alt="{{c.name}}">
+          <span class="osr-tracker__combatant-name">{{c.name}}</span>
+          {{#if c.declaration}}
+          <span class="osr-tracker__declaration" data-tooltip="{{c.declaration}}">{{c.declaration}}</span>
+          {{else if c.isPending}}
+          <span class="osr-tracker__pending" data-tooltip="{{localize 'OSRPHASE.Tracker.PendingDeclaration'}}">
+            <i class="fa-solid fa-hourglass-half"></i>
+          </span>
+          {{/if}}
+          {{#if @root.isGM}}
+          <span class="osr-tracker__combatant-controls">
+            <button type="button" class="osr-tracker__icon-btn" data-action="panToCombatant"
+                    data-tooltip="{{localize 'COMBAT.PanToToken'}}">
+              <i class="fa-solid fa-crosshairs"></i>
+            </button>
+            <button type="button" class="osr-tracker__icon-btn" data-action="toggleDefeated"
+                    data-tooltip="{{localize 'COMBAT.ToggleDefeated'}}">
+              <i class="fa-solid fa-skull"></i>
+            </button>
+            <select class="osr-tracker__assign-select" data-combatant-id="{{c.id}}"
+                    data-tooltip="{{localize 'OSRPHASE.Tracker.AssignGroup'}}">
+              {{#each @root.groupOptions as |opt|}}
+              <option value="{{opt.value}}">{{opt.label}}</option>
+              {{/each}}
+            </select>
+          </span>
+          {{/if}}
+        </li>
+        {{/each}}
+      </ol>
+    </section>
+    {{/if}}
+
+    {{#if isGM}}
+    <div class="osr-tracker__add-group">
+      <button type="button" class="osr-tracker__add-group-btn" data-action="createGroup">
+        <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.Tracker.AddGroup'}}
+      </button>
+    </div>
+    {{/if}}
+
+  {{else}}
+    <p class="osr-tracker__empty">{{localize 'OSRPHASE.Tracker.NoCombat'}}</p>
+  {{/if}}
+
+</div>

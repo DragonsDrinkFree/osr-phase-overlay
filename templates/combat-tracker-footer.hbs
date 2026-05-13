@@ -1,0 +1,19 @@
+{{!--
+  OSR Combat Tracker footer.
+  Start/End combat only — phase advancement is handled by the overlay banner.
+--}}
+<footer class="osr-tracker__footer">
+  {{#if hasCombat}}
+    {{#unless combat.started}}
+    <button type="button" data-action="startCombat" class="osr-tracker__footer-btn">
+      <i class="fa-solid fa-play"></i> {{localize 'COMBAT.Begin'}}
+    </button>
+    {{/unless}}
+    {{#if isGM}}
+    <button type="button" data-action="endCombat"
+            class="osr-tracker__footer-btn osr-tracker__footer-btn--danger">
+      <i class="fa-solid fa-stop"></i> {{localize 'COMBAT.End'}}
+    </button>
+    {{/if}}
+  {{/if}}
+</footer>

@@ -1,8 +1,11 @@
 import { MODULE_ID, SETTINGS, NETWORK } from "./const.mjs";
 import { phaseEngine } from "./engine/phase-engine.mjs";
 import { DEFAULT_BX_CHAIN } from "./engine/default-chain.mjs";
+import { DEFAULT_GROUP_DEFINITIONS } from "./engine/default-groups.mjs";
 import { PhaseOverlay } from "./apps/phase-overlay.mjs";
 import { PhaseConfigMenu } from "./apps/phase-config-menu.mjs";
+import { DefaultGroupsMenu } from "./apps/default-groups-menu.mjs";
+import { OSRCombatTracker } from "./apps/osr-combat-tracker.mjs";
 import { registerCombatHooks } from "./hooks/combat-hooks.mjs";
 import { registerDeclarationFlow } from "./player/declarations-flow.mjs";
 
@@ -10,6 +13,9 @@ import { registerDeclarationFlow } from "./player/declarations-flow.mjs";
 let overlay = null;
 
 Hooks.once("init", () => {
+  // Replace the native combat tracker before Foundry instantiates UI singletons.
+  CONFIG.ui.combat = OSRCombatTracker;
+
   registerSettings();
   overlay = new PhaseOverlay();
 
@@ -91,6 +97,22 @@ function registerSettings() {
     hint: "OSRPHASE.Settings.PhaseChainMenu.Hint",
     icon: "fa-solid fa-sliders",
     type: PhaseConfigMenu,
+    restricted: true
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.DEFAULT_GROUPS, {
+    scope: "world",
+    config: false,
+    type: Array,
+    default: foundry.utils.deepClone(DEFAULT_GROUP_DEFINITIONS)
+  });
+
+  game.settings.registerMenu(MODULE_ID, SETTINGS.DEFAULT_GROUPS_MENU, {
+    name:       "OSRPHASE.Settings.DefaultGroupsMenu.Name",
+    label:      "OSRPHASE.Settings.DefaultGroupsMenu.Label",
+    hint:       "OSRPHASE.Settings.DefaultGroupsMenu.Hint",
+    icon:       "fa-solid fa-users-gear",
+    type:       DefaultGroupsMenu,
     restricted: true
   });
 }

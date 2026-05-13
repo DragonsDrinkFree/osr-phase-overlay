@@ -112,19 +112,73 @@
   line-height: 1;
 }
 
+/* Text column: phase name stacked above group name */
+.osr-phase-overlay__card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .osr-phase-overlay__group {
-  font-size: 11px;
-  opacity: 0.75;
-  margin-left: 4px;
-  padding: 2px 6px;
-  border-radius: 4px;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
   background: rgba(0, 0, 0, 0.25);
+  opacity: 0.85;
+  align-self: flex-start;
 }
 
 .osr-phase-overlay__skipped-note {
   font-size: 10px;
   opacity: 0.7;
-  margin-left: 6px;
+}
+
+/* -------------------------------------------- */
+/*  Group colour accents (dynamic via CSS var)  */
+/* -------------------------------------------- */
+
+/* Left-border accent on phase cards that belong to a group.
+ * --group-color is set via inline style from the group's stored flag. */
+.osr-phase-overlay__card[data-group-index] {
+  border-left-width: 3px;
+  border-left-color: var(--group-color, #888888);
+}
+
+/* Group name badge inherits the group colour */
+.osr-phase-overlay__card[data-group-index] .osr-phase-overlay__group {
+  color: var(--group-color, #888888);
+  background: color-mix(in srgb, var(--group-color, #888888) 14%, transparent);
+}
+
+/* -------------------------------------------- */
+/*  Group separator pills                       */
+/* -------------------------------------------- */
+
+.osr-phase-overlay__card--separator {
+  padding: 5px 14px;
+  border-radius: 20px;
+  border-style: solid;
+  border-left-width: 1px; /* reset the group accent override */
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  justify-content: center;
+  min-width: 52px;
+  text-align: center;
+}
+
+.osr-phase-overlay__card--separator[data-group-index] {
+  border-color:  color-mix(in srgb, var(--group-color, #888888) 55%, transparent);
+  color:         var(--group-color, #888888);
+  background:    color-mix(in srgb, var(--group-color, #888888) 9%, transparent);
+}
+
+/* Past separators fade out on the card level (no child popovers to protect) */
+.osr-phase-overlay__card--separator.osr-phase-overlay__card--past {
+  opacity: 0.35;
+  filter: grayscale(0.75);
 }
 
 .osr-phase-overlay__nav {
@@ -227,6 +281,14 @@
 .osr-phase-overlay__declarations-status li.npc {
   font-style: italic;
   opacity: 0.75;
+}
+
+.osr-phase-overlay__declarations-status li.gm-row {
+  font-style: italic;
+  opacity: 0.6;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 3px;
+  padding-top: 3px;
 }
 
 .osr-phase-overlay__declarations-status .name {

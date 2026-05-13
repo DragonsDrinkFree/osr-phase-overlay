@@ -85,13 +85,15 @@ export class PhaseEngine {
     }
     state.stepIndex = idx;
 
-    // Auto-roll when we land on an initiative step so the GM sees results immediately.
+    // Auto-roll initiative and immediately advance past that step.
     if ( state.expansion[idx]?.type === PHASE_TYPES.INITIATIVE ) {
       await this.#rollInitiativeInto(state);
       state.expansion = expandChain(this.chain, this.#combat, state);
-      if ( state.stepIndex >= state.expansion.length ) {
-        state.stepIndex = Math.max(0, state.expansion.length - 1);
-      }
+      // Step past the initiative node (skip any skipped steps after it)
+      let nextIdx = idx + 1;
+      while ( nextIdx < state.expansion.length && state.expansion[nextIdx]?.skipped ) nextIdx++;
+      state.stepIndex = nextIdx < state.expansion.length ? nextIdx
+        : Math.max(0, state.expansion.length - 1);
     }
 
     await setEngineState(this.#combat, state);
@@ -159,9 +161,10 @@ export class PhaseEngine {
     const formula = node?.formula ?? "1d6";
     const sortDesc = node?.sortDesc ?? true;
 
-    const groups = this.#combat.groups ? Array.from(this.#combat.groups) : [];
+    const allGroups = this.#combat.groups ? Array.from(this.#combat.groups) : [];
+    const groups = allGroups.filter(g => (g.members?.size ?? 0) > 0);
     if ( groups.length === 0 ) {
-      ui.notifications?.warn(`${MODULE_ID}: No combatant groups found — skipping initiative roll.`);
+      ui.notifications?.warn(`${MODULE_ID}: No combatant groups with members — skipping initiative roll.`);
       return;
     }
 
@@ -172,6 +175,9 @@ export class PhaseEngine {
         const roll = await new Roll(formula).evaluate();
         rolls.push({ groupId: g.id, value: roll.total });
         await g.update({ initiative: roll.total });
+        await roll.toMessage({
+          flavor: game.i18n.format("OSRPHASE.Tracker.InitiativeRoll", { name: g.name })
+        });
       }
     } finally {
       this.#rollingInitiative = false;
@@ -198,7 +204,13 @@ export class PhaseEngine {
   async teardown() {
     const combat = this.#combat;
     this.unbind();
-    if ( combat && game.user.isGM ) await clearEngineState(combat);
+    if ( combat && game.user.isGM ) {
+      try {
+        await clearEngineState(combat);
+      } catch (_err) {
+        // combat may already be deleted; flag clear is best-effort
+      }
+    }
     this.#emit();
   }
 

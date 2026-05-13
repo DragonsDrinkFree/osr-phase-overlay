@@ -1,0 +1,85 @@
+{{!--
+  Default Groups editor.
+  Root element is stripped by HandlebarsApplicationMixin (root: true) — its children
+  become direct children of the <form> application element.
+--}}
+<div class="default-groups-menu">
+
+  <p class="dgm-intro">{{localize "OSRPHASE.DefaultGroups.Intro"}}</p>
+
+  <div class="dgm-list">
+    {{#each groups as |g|}}
+    <div class="dgm-group" data-group-id="{{g.id}}">
+      <div class="dgm-group__header">
+        <input type="color" class="dgm-group__color" value="{{g.color}}"
+               title="{{localize 'OSRPHASE.DefaultGroups.ColorLabel'}}" />
+        <input type="text" class="dgm-group__name" value="{{g.name}}"
+               placeholder="{{localize 'OSRPHASE.DefaultGroups.NamePlaceholder'}}" />
+        <button type="button" class="dgm-btn dgm-btn--icon dgm-btn--danger"
+                data-action="removeGroup"
+                data-tooltip="{{localize 'OSRPHASE.DefaultGroups.RemoveGroup'}}">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      </div>
+
+      {{#if g.hasRules}}
+      <div class="dgm-rules">
+        <label class="dgm-rule-mode-row">
+          {{localize "OSRPHASE.DefaultGroups.Match"}}
+          <select class="dgm-rule-mode">
+            <option value="or"  {{#if g.isOrMode}} selected{{/if}}>{{localize "OSRPHASE.DefaultGroups.AnyRule"}}</option>
+            <option value="and" {{#if g.isAndMode}}selected{{/if}}>{{localize "OSRPHASE.DefaultGroups.AllRules"}}</option>
+          </select>
+        </label>
+        {{#each g.rules as |rule|}}
+        <div class="dgm-rule" data-rule-index="{{rule.index}}">
+          <select class="dgm-rule__type">
+            <option value="disposition" {{#if rule.isDisposition}}selected{{/if}}>{{localize "OSRPHASE.DefaultGroups.RuleDisposition"}}</option>
+            <option value="ownership"   {{#if rule.isOwnership}}  selected{{/if}}>{{localize "OSRPHASE.DefaultGroups.RuleOwnership"}}</option>
+          </select>
+          {{!-- Both value sections always rendered; JS toggles the hidden attribute on type change --}}
+          <span class="dgm-rule__values dgm-rule__values--disposition" {{#unless rule.isDisposition}}hidden{{/unless}}>
+            <label><input type="checkbox" class="dgm-rule__value" value="1"  {{#if rule.hasFriendly}}checked{{/if}}> {{localize "OSRPHASE.Disposition.Friendly"}}</label>
+            <label><input type="checkbox" class="dgm-rule__value" value="0"  {{#if rule.hasNeutral}} checked{{/if}}> {{localize "OSRPHASE.Disposition.Neutral"}}</label>
+            <label><input type="checkbox" class="dgm-rule__value" value="-1" {{#if rule.hasHostile}} checked{{/if}}> {{localize "OSRPHASE.Disposition.Hostile"}}</label>
+          </span>
+          <span class="dgm-rule__values dgm-rule__values--ownership" {{#unless rule.isOwnership}}hidden{{/unless}}>
+            <label><input type="checkbox" class="dgm-rule__value" value="player" {{#if rule.hasPlayer}}checked{{/if}}> {{localize "OSRPHASE.DefaultGroups.OwnerPlayer"}}</label>
+          </span>
+          <button type="button" class="dgm-btn dgm-btn--icon dgm-btn--danger" data-action="removeRule"
+                  data-tooltip="{{localize 'OSRPHASE.DefaultGroups.RemoveRule'}}">
+            <i class="fa-solid fa-times"></i>
+          </button>
+        </div>
+        {{/each}}
+      </div>
+      {{else}}
+      <p class="dgm-no-rules">{{localize "OSRPHASE.DefaultGroups.NoRules"}}</p>
+      {{/if}}
+
+      <button type="button" class="dgm-btn dgm-add-rule" data-action="addRule">
+        <i class="fa-solid fa-plus"></i> {{localize "OSRPHASE.DefaultGroups.AddRule"}}
+      </button>
+    </div>
+    {{/each}}
+
+    {{#unless groups.length}}
+    <p class="dgm-empty">{{localize "OSRPHASE.DefaultGroups.Empty"}}</p>
+    {{/unless}}
+  </div>
+
+  <div class="dgm-footer">
+    <button type="button" class="dgm-btn" data-action="addGroup">
+      <i class="fa-solid fa-plus"></i> {{localize "OSRPHASE.DefaultGroups.AddGroup"}}
+    </button>
+    <div class="dgm-footer__right">
+      <button type="button" class="dgm-btn" data-action="reset">
+        {{localize "OSRPHASE.DefaultGroups.Reset"}}
+      </button>
+      <button type="button" class="dgm-btn dgm-btn--primary" data-action="save">
+        {{localize "OSRPHASE.DefaultGroups.Save"}}
+      </button>
+    </div>
+  </div>
+
+</div>

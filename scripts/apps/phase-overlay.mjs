@@ -1,4 +1,4 @@
-import { MODULE_ID, HOOKS, SETTINGS, PHASE_TYPES } from "../const.mjs";
+import { MODULE_ID, HOOKS, SETTINGS, PHASE_TYPES, FLAGS } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -11,7 +11,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static DEFAULT_OPTIONS = {
     id: "osr-phase-overlay",
-    classes: ["osr-phase-overlay", "faded-ui"],
+    classes: ["osr-phase-overlay"],
     tag: "nav",
     window: { frame: false, positioned: false },
     actions: {
@@ -38,59 +38,177 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     const expansion = state?.expansion ?? [];
     const stepIndex = state?.stepIndex ?? 0;
     const declarations = state?.declarations ?? {};
+    const initiativeOrder = state?.initiativeOrder ?? [];
 
-    const steps = expansion.map((step, idx) => {
-      const decorated = this.#decorateStep(step, combat);
-      const status = idx < stepIndex ? "past" : (idx === stepIndex ? "current" : "future");
-      const declarationsStatus = step.type === PHASE_TYPES.DECLARATION
-        ? this.#computeDeclarationStatus(combat, declarations)
-        : null;
-      const initiativeResults = step.type === PHASE_TYPES.INITIATIVE
-        ? this.#computeInitiativeResults(combat, state)
-        : null;
-      return { ...decorated, status, declarationsStatus, initiativeResults };
-    });
+    const items = this.#buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations);
 
     return {
       isGM: game.user.isGM,
       hasCombat: !!combat,
-      hasSteps: steps.length > 0,
-      steps,
-      canGoBack: steps.length > 0 && stepIndex > 0,
-      canAdvance: steps.length > 0
+      hasSteps: items.length > 0,
+      steps: items,
+      canGoBack: expansion.length > 0 && stepIndex > 0,
+      canAdvance: expansion.length > 0
     };
   }
 
-  #decorateStep(step, combat) {
-    if ( !step ) return null;
-    let contextGroupName = null;
-    if ( step.contextGroupId && combat?.groups ) {
-      contextGroupName = combat.groups.get(step.contextGroupId)?.name ?? null;
+  /**
+   * Build the visible step list for the overlay strip.
+   *
+   * Rules:
+   *  - Before initiative is rolled (initiativeOrder empty): show only pre-group steps
+   *    (Declarations, Initiative) so the chain doesn't look overwhelming.
+   *  - During a group's turn: show that group's non-skipped steps + a pill for the
+   *    next group (or post-group steps if this is the last group).
+   *  - Past groups are compressed to a single separator pill.
+   *  - Skipped future steps are hidden entirely.
+   */
+  #buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations) {
+    const items = [];
+
+    // Exclude empty groups from display — they appear in the assign dropdown but nowhere else.
+    const visibleOrder = initiativeOrder.filter(id =>
+      (combat?.groups?.get(id)?.members?.size ?? 0) > 0
+    );
+
+    const pushStep = (step, i) => {
+      const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
+      const groupRank = step.contextGroupId
+        ? visibleOrder.indexOf(step.contextGroupId)
+        : -1;
+      const hasGroup = groupRank >= 0;
+      const groupColor = step.contextGroupId
+        ? (combat?.groups?.get(step.contextGroupId)?.getFlag(MODULE_ID, FLAGS.GROUP_COLOR) ?? null)
+        : null;
+      items.push({
+        ...step,
+        isGroupSeparator: false,
+        status,
+        contextGroupName: step.contextGroupId
+          ? (combat?.groups?.get(step.contextGroupId)?.name ?? null)
+          : null,
+        hasGroup,
+        groupIndex: hasGroup ? groupRank : null,
+        groupColor,
+        declarationsStatus: step.type === PHASE_TYPES.DECLARATION
+          ? this.#computeDeclarationStatus(combat, declarations) : null,
+        initiativeResults: step.type === PHASE_TYPES.INITIATIVE
+          ? this.#computeInitiativeResults(combat, state) : null
+      });
+    };
+
+    const pushSeparator = (groupId, rank, status) => {
+      const group = combat?.groups?.get(groupId);
+      items.push({
+        isGroupSeparator: true,
+        groupId,
+        label: group?.name ?? groupId,
+        status,
+        hasGroup: true,
+        groupIndex: rank,
+        groupColor: group?.getFlag(MODULE_ID, FLAGS.GROUP_COLOR) ?? null
+      });
+    };
+
+    // Locate group block boundaries in expansion
+    const firstGroupIdx = expansion.findIndex(s => s.contextGroupId);
+    let lastGroupIdx = -1;
+    for (let i = expansion.length - 1; i >= 0; i--) {
+      if (expansion[i].contextGroupId) { lastGroupIdx = i; break; }
     }
-    return { ...step, contextGroupName };
+
+    // No group steps in chain — show everything (filtering future-skipped)
+    if (firstGroupIdx === -1) {
+      for (let i = 0; i < expansion.length; i++) {
+        const step = expansion[i];
+        const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
+        if (status === "future" && step.skipped) continue;
+        pushStep(step, i);
+      }
+      return items;
+    }
+
+    // A. Pre-group steps (Declarations, Initiative, etc.) — always shown
+    for (let i = 0; i < firstGroupIdx; i++) {
+      const step = expansion[i];
+      const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
+      if (status === "future" && step.skipped) continue;
+      pushStep(step, i);
+    }
+
+    // B. Initiative not yet rolled — stop here; don't reveal group phases
+    if (initiativeOrder.length === 0) return items;
+
+    const currentStep = expansion[stepIndex];
+    const currentGroupId = currentStep?.contextGroupId ?? null;
+    const currentGroupRank = currentGroupId ? visibleOrder.indexOf(currentGroupId) : -1;
+    const inPostGroup = stepIndex > lastGroupIdx;
+
+    // C. Past group separators (compress each completed group to a single pill)
+    const pastCount = inPostGroup ? visibleOrder.length : Math.max(0, currentGroupRank);
+    for (let rank = 0; rank < pastCount; rank++) {
+      pushSeparator(visibleOrder[rank], rank, "past");
+    }
+
+    // D. Current group's non-skipped steps
+    if (currentGroupId) {
+      for (let i = 0; i < expansion.length; i++) {
+        const step = expansion[i];
+        if (step.contextGroupId !== currentGroupId) continue;
+        if (step.skipped) continue;
+        pushStep(step, i);
+      }
+
+      // E. Next group separator, or post-group steps if this is the last group
+      const nextRank = currentGroupRank + 1;
+      if (nextRank < visibleOrder.length) {
+        pushSeparator(visibleOrder[nextRank], nextRank, "future");
+      } else {
+        for (let i = lastGroupIdx + 1; i < expansion.length; i++) {
+          const step = expansion[i];
+          const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
+          if (status === "future" && step.skipped) continue;
+          pushStep(step, i);
+        }
+      }
+    } else if (inPostGroup) {
+      // F. Already past all groups — show post-group steps
+      for (let i = lastGroupIdx + 1; i < expansion.length; i++) {
+        const step = expansion[i];
+        const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
+        if (status === "future" && step.skipped) continue;
+        pushStep(step, i);
+      }
+    }
+
+    return items;
   }
 
   #computeInitiativeResults(combat, state) {
     if ( !combat?.groups ) return null;
     const order = state?.initiativeOrder ?? [];
     if ( order.length === 0 ) return null;
-    return order.map(groupId => {
-      const group = combat.groups.get(groupId);
-      return { id: groupId, name: group?.name ?? groupId, initiative: group?.initiative ?? "?" };
-    });
+    return order
+      .filter(groupId => (combat.groups.get(groupId)?.members?.size ?? 0) > 0)
+      .map(groupId => {
+        const group = combat.groups.get(groupId);
+        return { id: groupId, name: group?.name ?? groupId, initiative: group?.initiative ?? "?" };
+      });
   }
 
   #computeDeclarationStatus(combat, declarations) {
     if ( !combat ) return null;
-    const list = [];
+    const pcs = [];
+    let hasGM = false;
     for ( const c of combat.combatants ) {
-      list.push({
-        id: c.id,
-        name: c.name,
-        isPC: !!c.actor?.hasPlayerOwner,
-        declared: c.id in declarations
-      });
+      if ( c.actor?.hasPlayerOwner ) {
+        pcs.push({ id: c.id, name: c.name, isPC: true, isGMRow: false, declared: c.id in declarations });
+      } else {
+        hasGM = true;
+      }
     }
+    const list = [...pcs];
+    if ( hasGM ) list.push({ id: "__gm__", name: game.i18n.localize("OSRPHASE.Overlay.GMCombatants"), isPC: false, isGMRow: true, declared: false });
     return list;
   }
 
@@ -146,7 +264,6 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onDeclare(_event, _target) {
-    // Stub for v1 — full declaration UI is a deferred follow-up.
     ui.notifications?.info(`${MODULE_ID}: Declaration UI is not implemented yet. Use the console to call game.osrPhaseOverlay.engine.recordDeclaration(combatantId, actionId).`);
   }
 }
