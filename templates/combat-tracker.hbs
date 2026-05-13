@@ -46,6 +46,22 @@
         {{#each g.combatants as |c|}}
         <li class="osr-tracker__combatant{{#if c.isDefeated}} osr-tracker__combatant--defeated{{/if}}{{#if c.isPending}} osr-tracker__combatant--pending{{/if}}{{#if c.hidden}} osr-tracker__combatant--hidden{{/if}}"
             data-combatant-id="{{c.id}}">
+          {{#if @root.isGM}}
+          <div class="osr-tracker__group-picker" data-combatant-id="{{c.id}}">
+            <button type="button" class="osr-tracker__group-swatch"
+                    style="background: {{#if c.groupColor}}{{c.groupColor}}{{else}}#555{{/if}}"
+                    data-tooltip="{{localize 'OSRPHASE.Tracker.AssignGroup'}}"></button>
+            <div class="osr-tracker__group-picker__dropdown">
+              {{#each @root.groupOptions as |opt|}}
+              <button type="button" class="osr-tracker__group-picker__option" data-value="{{opt.value}}">
+                <span class="osr-tracker__group-picker__swatch"
+                      style="background: {{#if opt.color}}{{opt.color}}{{else}}#555{{/if}}"></span>
+                <span>{{opt.label}}</span>
+              </button>
+              {{/each}}
+            </div>
+          </div>
+          {{/if}}
           <img class="osr-tracker__combatant-img" src="{{c.img}}" alt="{{c.name}}">
           <span class="osr-tracker__combatant-name">{{c.name}}</span>
           {{#if c.declaration}}
@@ -65,12 +81,6 @@
                     data-tooltip="{{localize 'COMBAT.ToggleDefeated'}}">
               <i class="fa-solid fa-skull"></i>
             </button>
-            <select class="osr-tracker__assign-select" data-combatant-id="{{c.id}}"
-                    data-tooltip="{{localize 'OSRPHASE.Tracker.AssignGroup'}}">
-              {{#each @root.groupOptions as |opt|}}
-              <option value="{{opt.value}}">{{opt.label}}</option>
-              {{/each}}
-            </select>
           </span>
           {{/if}}
         </li>
@@ -93,6 +103,22 @@
         {{#each unassigned as |c|}}
         <li class="osr-tracker__combatant{{#if c.isDefeated}} osr-tracker__combatant--defeated{{/if}}{{#if c.isPending}} osr-tracker__combatant--pending{{/if}}{{#if c.hidden}} osr-tracker__combatant--hidden{{/if}}"
             data-combatant-id="{{c.id}}">
+          {{#if @root.isGM}}
+          <div class="osr-tracker__group-picker" data-combatant-id="{{c.id}}">
+            <button type="button" class="osr-tracker__group-swatch"
+                    style="background: {{#if c.groupColor}}{{c.groupColor}}{{else}}#555{{/if}}"
+                    data-tooltip="{{localize 'OSRPHASE.Tracker.AssignGroup'}}"></button>
+            <div class="osr-tracker__group-picker__dropdown">
+              {{#each @root.groupOptions as |opt|}}
+              <button type="button" class="osr-tracker__group-picker__option" data-value="{{opt.value}}">
+                <span class="osr-tracker__group-picker__swatch"
+                      style="background: {{#if opt.color}}{{opt.color}}{{else}}#555{{/if}}"></span>
+                <span>{{opt.label}}</span>
+              </button>
+              {{/each}}
+            </div>
+          </div>
+          {{/if}}
           <img class="osr-tracker__combatant-img" src="{{c.img}}" alt="{{c.name}}">
           <span class="osr-tracker__combatant-name">{{c.name}}</span>
           {{#if c.declaration}}
@@ -112,12 +138,6 @@
                     data-tooltip="{{localize 'COMBAT.ToggleDefeated'}}">
               <i class="fa-solid fa-skull"></i>
             </button>
-            <select class="osr-tracker__assign-select" data-combatant-id="{{c.id}}"
-                    data-tooltip="{{localize 'OSRPHASE.Tracker.AssignGroup'}}">
-              {{#each @root.groupOptions as |opt|}}
-              <option value="{{opt.value}}">{{opt.label}}</option>
-              {{/each}}
-            </select>
           </span>
           {{/if}}
         </li>

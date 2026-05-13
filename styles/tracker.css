@@ -217,23 +217,96 @@
 }
 
 /* -------------------------------------------- */
-/*  Group assignment dropdown                  */
+/*  Group assignment picker                    */
 /* -------------------------------------------- */
 
-.osr-tracker__assign-select {
-  font-size: 11px;
-  padding: 1px 3px;
-  max-width: 80px;
-  height: 22px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+.osr-tracker__group-picker {
+  position: relative;
+  flex: 0 0 auto;
+  align-self: stretch;
+  display: flex;
+}
+
+.osr-tracker__group-swatch {
+  width: 14px;
+  align-self: stretch;
+  padding: 0;
+  border: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 2px 0 0 2px;
+  cursor: pointer;
+  opacity: 0.85;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  transition: opacity 0.1s ease, border-color 0.1s ease;
+}
+
+/* Downward-arrow mask at the bottom of the swatch — signals "click to expand" */
+.osr-tracker__group-swatch::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 40%;
+  background: rgba(0, 0, 0, 0.38);
+  clip-path: polygon(0% 0%, 50% 100%, 100% 0%);
+  pointer-events: none;
+}
+
+.osr-tracker__combatant:hover .osr-tracker__group-swatch,
+.osr-tracker__group-swatch:hover {
+  opacity: 1;
+  border-right-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Dropdown appended to document.body so position:fixed is viewport-relative. */
+.osr-tracker__group-picker__dropdown {
+  position: fixed;
+  z-index: 9999;
+  min-width: 150px;
+  background: rgba(20, 16, 12, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  padding: 3px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  display: none;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.osr-tracker__group-picker__dropdown.is-open {
+  display: flex;
+}
+
+.osr-tracker__group-picker__option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border: none;
+  background: transparent;
   border-radius: 3px;
   color: var(--color-text-light-highlight, #f0e6d2);
   cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+  width: 100%;
+  transition: background 0.08s ease;
 }
 
-.osr-tracker__assign-select:focus {
-  outline: 1px solid rgba(255, 180, 120, 0.5);
+.osr-tracker__group-picker__option:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.osr-tracker__group-picker__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+  opacity: 0.9;
 }
 
 /* -------------------------------------------- */

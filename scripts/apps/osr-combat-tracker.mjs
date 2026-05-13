@@ -29,6 +29,12 @@ export class OSRCombatTracker extends CombatTracker {
   /** @type {number|null} */
   #stateChangedHookId = null;
 
+  /** @type {AbortController|null} */
+  #pickerAbort = null;
+
+  /** Dropdowns appended to document.body to escape sidebar CSS transform stacking context. */
+  #pickerDropdowns = new Map();
+
   /* -------------------------------------------- */
   /*  Context Preparation                         */
   /* -------------------------------------------- */
@@ -61,11 +67,11 @@ export class OSRCombatTracker extends CombatTracker {
     const isDeclarationPhase = currentStep?.type === PHASE_TYPES.DECLARATION;
     const activeGroupId = currentStep?.contextGroupId ?? null;
 
-    // Group options for assignment dropdowns (unassigned first) — ALL groups, including empty ones.
+    // Group options for the picker — ALL groups (including empty) so combatants can be assigned to them.
     const allGroupDocs = Array.from(combat.groups ?? []);
     context.groupOptions = [
-      { value: "", label: game.i18n.localize("OSRPHASE.Tracker.Unassigned") },
-      ...allGroupDocs.map(g => ({ value: g.id, label: g.name }))
+      { value: "", label: game.i18n.localize("OSRPHASE.Tracker.Unassigned"), color: null },
+      ...allGroupDocs.map(g => ({ value: g.id, label: g.name, color: g.getFlag(MODULE_ID, FLAGS.GROUP_COLOR) ?? null }))
     ];
 
     // Group sections — only non-empty groups are displayed.
@@ -97,6 +103,9 @@ export class OSRCombatTracker extends CombatTracker {
     const img = await this._getCombatantThumbnail(combatant);
     const hasDeclared = id in declarations;
     const isPC = !!combatant.actor?.hasPlayerOwner;
+    const groupColor = combatant._source.group
+      ? (combatant.parent?.groups?.get(combatant._source.group)?.getFlag(MODULE_ID, FLAGS.GROUP_COLOR) ?? null)
+      : null;
 
     let declaration = null;
     if ( hasDeclared ) {
@@ -109,6 +118,7 @@ export class OSRCombatTracker extends CombatTracker {
     return {
       id, name, img, isDefeated, hidden, isOwner, isPC,
       groupId: combatant._source.group ?? "",
+      groupColor,
       declaration,
       hasDeclared,
       isPending: isDeclarationPhase && !hasDeclared && isPC
@@ -156,12 +166,58 @@ export class OSRCombatTracker extends CombatTracker {
       this.#stateChangedHookId = Hooks.on(HOOKS.STATE_CHANGED, () => this.render());
     }
 
-    // Wire assignment dropdowns; value must be set in JS since option selection
-    // can't be cleanly done in Handlebars without a registered eq helper.
-    for ( const sel of this.element.querySelectorAll(".osr-tracker__assign-select") ) {
-      const combatant = this.viewed?.combatants.get(sel.dataset.combatantId);
-      if ( combatant ) sel.value = combatant.group ?? "";
-      sel.addEventListener("change", e => this.#handleAssignChange(e));
+    this.#wirePickers();
+  }
+
+  #wirePickers() {
+    this.#pickerAbort?.abort();
+    this.#pickerAbort = new AbortController();
+    const { signal } = this.#pickerAbort;
+
+    // Remove previously body-mounted dropdowns before re-wiring.
+    for ( const dropdown of this.#pickerDropdowns.values() ) dropdown.remove();
+    this.#pickerDropdowns.clear();
+
+    for ( const picker of this.element.querySelectorAll(".osr-tracker__group-picker") ) {
+      const swatch   = picker.querySelector(".osr-tracker__group-swatch");
+      const dropdown = picker.querySelector(".osr-tracker__group-picker__dropdown");
+      if ( !swatch || !dropdown ) continue;
+
+      // Append to body so position:fixed is relative to the viewport, not the sidebar transform.
+      document.body.appendChild(dropdown);
+      this.#pickerDropdowns.set(picker, dropdown);
+
+      swatch.addEventListener("click", e => {
+        e.stopPropagation();
+        const isOpen = dropdown.classList.contains("is-open");
+        this.#closeAllPickers();
+        if ( !isOpen ) {
+          const rect = swatch.getBoundingClientRect();
+          dropdown.style.top  = `${rect.bottom + 2}px`;
+          dropdown.style.left = `${rect.left}px`;
+          dropdown.classList.add("is-open");
+        }
+      }, { signal });
+
+      for ( const option of dropdown.querySelectorAll(".osr-tracker__group-picker__option") ) {
+        option.addEventListener("click", async e => {
+          e.stopPropagation();
+          const combatantId = picker.dataset.combatantId;
+          const groupId     = option.dataset.value || null;
+          this.#closeAllPickers();
+          if ( combatantId && this.viewed ) {
+            await this.viewed.updateEmbeddedDocuments("Combatant", [{ _id: combatantId, group: groupId }]);
+          }
+        }, { signal });
+      }
+    }
+
+    document.addEventListener("click", () => this.#closeAllPickers(), { signal });
+  }
+
+  #closeAllPickers() {
+    for ( const dropdown of this.#pickerDropdowns.values() ) {
+      dropdown.classList.remove("is-open");
     }
   }
 
@@ -171,15 +227,11 @@ export class OSRCombatTracker extends CombatTracker {
       Hooks.off(HOOKS.STATE_CHANGED, this.#stateChangedHookId);
       this.#stateChangedHookId = null;
     }
+    this.#pickerAbort?.abort();
+    this.#pickerAbort = null;
+    for ( const dropdown of this.#pickerDropdowns.values() ) dropdown.remove();
+    this.#pickerDropdowns.clear();
     super._onClose(options);
-  }
-
-  async #handleAssignChange(event) {
-    const sel = event.currentTarget;
-    const combatantId = sel.dataset.combatantId;
-    const groupId = sel.value || null;
-    if ( !combatantId || !this.viewed ) return;
-    await this.viewed.updateEmbeddedDocuments("Combatant", [{ _id: combatantId, group: groupId }]);
   }
 
   /* -------------------------------------------- */
