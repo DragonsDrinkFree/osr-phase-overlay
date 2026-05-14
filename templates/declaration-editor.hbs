@@ -19,7 +19,9 @@
 
     <div class="form-group">
       <label>{{localize "OSRPHASE.DeclEditor.Description"}}</label>
-      <prose-mirror name="description" collaborate="false">{{{decl.description}}}</prose-mirror>
+      <div class="decl-editor__richtext" contenteditable="true"
+           placeholder="{{localize 'OSRPHASE.ConfigMenu.DescPlaceholder'}}"
+           data-description-editor>{{{decl.description}}}</div>
     </div>
 
     <div class="form-group decl-editor__unlock">

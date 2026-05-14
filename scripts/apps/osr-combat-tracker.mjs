@@ -35,6 +35,9 @@ export class OSRCombatTracker extends CombatTracker {
   /** Dropdowns appended to document.body to escape sidebar CSS transform stacking context. */
   #pickerDropdowns = new Map();
 
+  /** @type {string|null} Combatant id whose token is currently highlighted on the canvas */
+  #highlightedCombatantId = null;
+
   /* -------------------------------------------- */
   /*  Context Preparation                         */
   /* -------------------------------------------- */
@@ -219,6 +222,43 @@ export class OSRCombatTracker extends CombatTracker {
     }
 
     document.addEventListener("click", () => this.#closeAllPickers(), { signal });
+
+    for ( const li of this.element.querySelectorAll(".osr-tracker__combatant[data-combatant-id]") ) {
+      const id = li.dataset.combatantId;
+      li.addEventListener("mouseenter", () => this.#setTokenHighlight(id, true), { signal });
+      li.addEventListener("mouseleave", () => this.#setTokenHighlight(id, false), { signal });
+      li.addEventListener("click", e => {
+        if ( e.target.closest(".osr-tracker__combatant-controls, .osr-tracker__group-picker") ) return;
+        this.#selectToken(id);
+      }, { signal });
+    }
+  }
+
+  #selectToken(combatantId) {
+    const combatant = this.viewed?.combatants.get(combatantId);
+    const tokenId = combatant?.token?.id;
+    const token = tokenId ? canvas.tokens?.get(tokenId) : null;
+    if ( !token ) return;
+    token.control({ releaseOthers: true });
+    canvas.animatePan(token.center);
+  }
+
+  #setTokenHighlight(combatantId, active) {
+    if ( active ) this.#highlightedCombatantId = combatantId;
+    else if ( this.#highlightedCombatantId === combatantId ) this.#highlightedCombatantId = null;
+
+    const combatant = this.viewed?.combatants.get(combatantId);
+
+    // Highlight this tracker row
+    if ( combatant ) this.hoverCombatant(combatant, active);
+
+    // Cross-highlight the NPC declaration dialog row (NPCs only)
+    if ( !combatant?.actor?.hasPlayerOwner ) {
+      const gmDlg = foundry.applications.instances.get("osr-gm-declaration-dialog");
+      gmDlg?.element
+        ?.querySelector(`.gm-decl__row[data-combatant-id="${combatantId}"]`)
+        ?.classList.toggle("is-highlighted", active);
+    }
   }
 
   #closeAllPickers() {
@@ -232,6 +272,10 @@ export class OSRCombatTracker extends CombatTracker {
     if ( this.#stateChangedHookId !== null ) {
       Hooks.off(HOOKS.STATE_CHANGED, this.#stateChangedHookId);
       this.#stateChangedHookId = null;
+    }
+    if ( this.#highlightedCombatantId ) {
+      this.#setTokenHighlight(this.#highlightedCombatantId, false);
+      this.#highlightedCombatantId = null;
     }
     this.#pickerAbort?.abort();
     this.#pickerAbort = null;

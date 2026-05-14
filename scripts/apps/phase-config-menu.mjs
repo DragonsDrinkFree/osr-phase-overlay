@@ -140,12 +140,7 @@ class DeclarationEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) 
                   || this.#declaration.icon;
     const unlocksPhase = el.querySelector('[name="unlocksPhase"]')?.value || null;
 
-    // Read the ProseMirror editor value (try the custom element's .value first)
-    const pmEl = el.querySelector("prose-mirror");
-    const description = pmEl?.value
-      ?? el.querySelector(".editor-content")?.innerHTML
-      ?? el.querySelector('[name="description"]')?.value
-      ?? "";
+    const description = el.querySelector("[data-description-editor]")?.innerHTML ?? "";
 
     this.#onSaved({ ...this.#declaration, label, icon, description, unlocksPhase });
     await this.close();

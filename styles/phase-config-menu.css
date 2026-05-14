@@ -302,6 +302,33 @@
   gap: 10px;
 }
 
+.decl-editor__richtext {
+  min-height: 80px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13px;
+  line-height: 1.5;
+  color: inherit;
+  cursor: text;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+.decl-editor__richtext:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.decl-editor__richtext:empty::before {
+  content: attr(placeholder);
+  color: rgba(255, 255, 255, 0.35);
+  font-style: italic;
+  pointer-events: none;
+}
+
 .decl-editor__footer {
   display: flex;
   justify-content: flex-end;

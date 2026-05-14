@@ -80,6 +80,14 @@ export class GMDeclarationDialog extends HandlebarsApplicationMixin(ApplicationV
       const id = row.dataset.combatantId;
       row.addEventListener("mouseenter", () => this.#setTokenHighlight(id, true));
       row.addEventListener("mouseleave", () => this.#setTokenHighlight(id, false));
+      row.addEventListener("click", e => {
+        if ( e.target.closest("select, button") ) return;
+        const tokenId = phaseEngine.combat?.combatants.get(id)?.token?.id;
+        const token = tokenId ? canvas.tokens?.get(tokenId) : null;
+        if ( !token ) return;
+        token.control({ releaseOthers: true });
+        canvas.animatePan(token.center);
+      });
     }
   }
 
@@ -93,15 +101,12 @@ export class GMDeclarationDialog extends HandlebarsApplicationMixin(ApplicationV
   }
 
   #setTokenHighlight(combatantId, active) {
-    const token = phaseEngine.combat?.combatants.get(combatantId)?.token?.object;
-    if ( !token ) return;
-    if ( active ) {
-      this.#highlightedId = combatantId;
-      token._onHoverIn(null, { hoverOutOthers: false });
-    } else {
-      if ( this.#highlightedId === combatantId ) this.#highlightedId = null;
-      token._onHoverOut(null);
-    }
+    if ( active ) this.#highlightedId = combatantId;
+    else if ( this.#highlightedId === combatantId ) this.#highlightedId = null;
+
+    // Cross-highlight the tracker row
+    const combatant = phaseEngine.combat?.combatants.get(combatantId);
+    if ( combatant ) ui.combat?.hoverCombatant(combatant, active);
   }
 
   static async #onConfirm(_event, _target) {

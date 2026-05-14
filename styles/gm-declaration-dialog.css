@@ -42,9 +42,14 @@
   transition: background 0.1s;
 }
 
-.gm-decl__row:hover {
+.gm-decl__row:hover,
+.gm-decl__row.is-highlighted {
   background: rgba(255, 255, 255, 0.05);
-  cursor: default;
+}
+
+.gm-decl__img,
+.gm-decl__name {
+  cursor: pointer;
 }
 
 .gm-decl__row:last-child {
