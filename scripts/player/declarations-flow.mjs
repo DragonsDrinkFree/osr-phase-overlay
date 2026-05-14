@@ -47,10 +47,7 @@ function maybeOpenDialogs() {
   const declarations = phaseEngine.state?.declarations ?? {};
   for ( const combatant of combat.combatants ) {
     if ( !isOwnedByMe(combatant) ) continue;
-    if ( combatant.id in declarations ) {
-      openDialogs.get(combatant.id)?.close();
-      continue;
-    }
+    if ( combatant.id in declarations ) continue;
     if ( openDialogs.has(combatant.id) ) continue;
     openDialogForCombatant(combatant, current);
   }
@@ -95,14 +92,14 @@ function openDialogForCombatant(combatant, phaseStep) {
       action: a.id,
       label: game.i18n.localize(a.label),
       icon: a.icon ?? null,
-      callback: () => submitDeclaration(combatant, a.id)
+      callback: () => { openDialogs.delete(combatant.id); submitDeclaration(combatant, a.id); }
     })),
     {
       action: "none",
       label: game.i18n.localize("OSRPHASE.Declaration.None"),
       icon: "fa-solid fa-circle-minus",
       default: true,
-      callback: () => submitDeclaration(combatant, NO_DECLARATION)
+      callback: () => { openDialogs.delete(combatant.id); submitDeclaration(combatant, NO_DECLARATION); }
     }
   ];
 
@@ -139,7 +136,7 @@ function openDialogForCombatant(combatant, phaseStep) {
       btn.addEventListener("mouseenter", () => {
         if ( !desc ) return;
         const rect = html.getBoundingClientRect();
-        descTooltip.innerHTML = desc;
+        descTooltip.innerHTML = descToHtml(desc);
         descTooltip.style.top   = `${rect.bottom + 6}px`;
         descTooltip.style.left  = `${rect.left}px`;
         descTooltip.style.width = `${rect.width}px`;
@@ -194,6 +191,24 @@ export function toggleDeclarationsForCurrentUser() {
     if ( openDialogs.has(combatant.id) ) continue;
     openDialogForCombatant(combatant, current);
   }
+}
+
+/**
+ * Converts stored description HTML (which may contain <div>/<p> block wrappers
+ * from contenteditable) into <br>-separated HTML safe to inject anywhere.
+ */
+function descToHtml(html) {
+  if ( !html ) return "";
+  const tmp = document.createElement("div");
+  tmp.innerHTML = html;
+  for ( const el of [...tmp.querySelectorAll("p, div")] ) {
+    if ( el.previousSibling ) el.before(document.createElement("br"));
+    el.replaceWith(...el.childNodes);
+  }
+  // Strip leading/trailing <br> artefacts
+  while ( tmp.firstChild?.nodeName === "BR" ) tmp.firstChild.remove();
+  while ( tmp.lastChild?.nodeName === "BR" )  tmp.lastChild.remove();
+  return tmp.innerHTML;
 }
 
 function submitDeclaration(combatant, actionId) {

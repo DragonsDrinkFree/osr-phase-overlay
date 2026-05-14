@@ -108,6 +108,7 @@
   font-style: italic;
   color: rgba(255, 255, 255, 0.78);
   line-height: 1.45;
+  white-space: pre-line;
   pointer-events: none;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }

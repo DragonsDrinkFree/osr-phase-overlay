@@ -1,4 +1,5 @@
 import { MODULE_ID, SETTINGS, NETWORK } from "./const.mjs";
+import { InitiativeRollDialog } from "./apps/initiative-roll-dialog.mjs";
 import { phaseEngine } from "./engine/phase-engine.mjs";
 import { DEFAULT_BX_CHAIN } from "./engine/default-chain.mjs";
 import { DEFAULT_GROUP_DEFINITIONS } from "./engine/default-groups.mjs";
@@ -46,26 +47,46 @@ Hooks.once("ready", async () => {
 });
 
 /**
- * Validates incoming player → GM messages and applies them. Runs on every client;
- * we gate on `activeGM` so exactly one GM processes each message (avoids duplicate
- * recordDeclaration calls when multiple GMs are connected).
+ * Routes incoming socket messages. Runs on every client:
+ * - GM-bound messages (player → GM) are processed only by the active GM.
+ * - Player-bound messages (GM → player) are processed only by the targeted player.
  */
 function handleSocket(data) {
-  if ( !game.user.isGM ) return;
-  if ( game.users.activeGM?.id !== game.user.id ) return;
-  if ( !data || data.type !== NETWORK.TYPES.DECLARATION ) return;
+  if ( !data ) return;
 
-  const combat = game.combats.get(data.combatId);
-  const combatant = combat?.combatants.get(data.combatantId);
-  if ( !combatant ) return;
+  if ( game.user.isGM ) {
+    if ( game.users.activeGM?.id !== game.user.id ) return;
 
-  const sender = game.users.get(data.userId);
-  if ( !sender || !combatant.actor?.testUserPermission(sender, "OWNER") ) {
-    console.warn(`${MODULE_ID} | Rejected declaration from ${sender?.name ?? data.userId} for ${combatant.name} (not owner)`);
+    if ( data.type === NETWORK.TYPES.DECLARATION ) {
+      const combat = game.combats.get(data.combatId);
+      const combatant = combat?.combatants.get(data.combatantId);
+      if ( !combatant ) return;
+      const sender = game.users.get(data.userId);
+      if ( !sender || !combatant.actor?.testUserPermission(sender, "OWNER") ) {
+        console.warn(`${MODULE_ID} | Rejected declaration from ${sender?.name ?? data.userId} for ${combatant.name} (not owner)`);
+        return;
+      }
+      phaseEngine.recordDeclaration(data.combatantId, data.actionId);
+    }
+
+    if ( data.type === NETWORK.TYPES.INITIATIVE_RESULT ) {
+      phaseEngine.receiveInitiativeResult(data);
+    }
     return;
   }
 
-  phaseEngine.recordDeclaration(data.combatantId, data.actionId);
+  // Player-bound messages
+  if ( data.type === NETWORK.TYPES.INITIATIVE_REQUEST ) {
+    if ( data.targetUserId !== game.user.id ) return;
+    const dialog = new InitiativeRollDialog({
+      groupId:   data.groupId,
+      groupName: data.groupName,
+      formula:   data.formula,
+      combatId:  data.combatId,
+      isGM:      false
+    });
+    dialog.render(true);
+  }
 }
 
 function registerSettings() {
@@ -106,6 +127,28 @@ function registerSettings() {
     config: false,
     type: Array,
     default: foundry.utils.deepClone(DEFAULT_GROUP_DEFINITIONS)
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.INITIATIVE_MODE, {
+    name: "OSRPHASE.Settings.InitiativeMode.Name",
+    hint: "OSRPHASE.Settings.InitiativeMode.Hint",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      "automatic":   "OSRPHASE.Settings.InitiativeMode.Automatic",
+      "random-pool": "OSRPHASE.Settings.InitiativeMode.RandomPool"
+    },
+    default: "automatic"
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.GM_AUTO_ROLL, {
+    name: "OSRPHASE.Settings.GMAutoRoll.Name",
+    hint: "OSRPHASE.Settings.GMAutoRoll.Hint",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true
   });
 
   game.settings.registerMenu(MODULE_ID, SETTINGS.DEFAULT_GROUPS_MENU, {

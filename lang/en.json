@@ -99,5 +99,15 @@
   "OSRPHASE.DefaultGroups.Reset":          "Reset to Defaults",
   "OSRPHASE.DefaultGroups.ResetConfirm":   "Reset all default group definitions to the B/X defaults (Friendly, Neutral, Hostile)?",
   "OSRPHASE.DefaultGroups.Save":           "Save",
-  "OSRPHASE.DefaultGroups.Saved":          "Default groups saved."
+  "OSRPHASE.DefaultGroups.Saved":          "Default groups saved.",
+
+  "OSRPHASE.Settings.InitiativeMode.Name":       "Initiative Mode",
+  "OSRPHASE.Settings.InitiativeMode.Hint":       "How initiative is rolled when the initiative phase is reached.",
+  "OSRPHASE.Settings.InitiativeMode.Automatic":  "Automatic",
+  "OSRPHASE.Settings.InitiativeMode.RandomPool": "Random Pool",
+  "OSRPHASE.Settings.GMAutoRoll.Name":           "GM Auto-Roll (Random Pool)",
+  "OSRPHASE.Settings.GMAutoRoll.Hint":           "When Random Pool mode is active, automatically roll for GM-controlled groups instead of prompting the GM.",
+
+  "OSRPHASE.InitRoll.Title":  "Roll Initiative!",
+  "OSRPHASE.InitRoll.Prompt": "Click the die to roll initiative for your group."
 }

@@ -1,4 +1,5 @@
-import { MODULE_ID, SETTINGS, PHASE_TYPES, HOOKS } from "../const.mjs";
+import { MODULE_ID, SETTINGS, PHASE_TYPES, HOOKS, NETWORK } from "../const.mjs";
+import { InitiativeRollDialog } from "../apps/initiative-roll-dialog.mjs";
 import { getEngineState, setEngineState, clearEngineState } from "../lib/flags.mjs";
 import { expandChain } from "./phase-chain.mjs";
 import { DEFAULT_BX_CHAIN } from "./default-chain.mjs";
@@ -56,6 +57,7 @@ export class PhaseEngine {
       expansion: [],
       declarations: {},
       initiativeOrder: [],
+      lastInitiativeRollers: {},
       history: []
     };
   }
@@ -100,11 +102,16 @@ export class PhaseEngine {
     }
     state.stepIndex = idx;
 
-    // Auto-roll initiative and immediately advance past that step.
     if ( state.expansion[idx]?.type === PHASE_TYPES.INITIATIVE ) {
+      const mode = game.settings.get(MODULE_ID, SETTINGS.INITIATIVE_MODE);
+      if ( mode === "random-pool" ) {
+        // Starts async rolling; saves state + emits internally; may return before all rolls are in.
+        await this.#initiateRandomPoolRolling(state);
+        return;
+      }
+      // automatic (default): roll all groups immediately and advance
       await this.#rollInitiativeInto(state);
       state.expansion = expandChain(this.chain, this.#combat, state);
-      // Step past the initiative node (skip any skipped steps after it)
       let nextIdx = idx + 1;
       while ( nextIdx < state.expansion.length && state.expansion[nextIdx]?.skipped ) nextIdx++;
       state.stepIndex = nextIdx < state.expansion.length ? nextIdx
@@ -135,9 +142,7 @@ export class PhaseEngine {
   async recordDeclaration(combatantId, actionId) {
     if ( !game.user.isGM || !this.#combat ) return;
     const state = this.state ?? this.#makeInitialState(this.#combat);
-    const existing = state.declarations[combatantId] ?? [];
-    if ( actionId != null && !existing.includes(actionId) ) existing.push(actionId);
-    state.declarations[combatantId] = existing;
+    state.declarations[combatantId] = actionId != null ? [actionId] : [];
     state.expansion = expandChain(this.chain, this.#combat, state);
     await setEngineState(this.#combat, state);
     this.#emit();
@@ -164,6 +169,155 @@ export class PhaseEngine {
     state.expansion = expandChain(this.chain, this.#combat, state);
     await setEngineState(this.#combat, state);
     this.#emit();
+  }
+
+  /**
+   * Public entry-point called by the socket handler when a player submits their initiative roll.
+   */
+  async receiveInitiativeResult({ groupId, value, combatId, userId }) {
+    if ( !game.user.isGM || this.#combat?.id !== combatId ) return;
+    const state = this.state;
+    if ( !state ) return;
+
+    const group = this.#combat.groups?.get(groupId);
+    const sender = game.users.get(userId);
+    if ( !group || !sender ) return;
+    const valid = [...(group.members ?? [])].some(c => c.actor?.testUserPermission(sender, "OWNER"));
+    if ( !valid ) return;
+
+    state.initiativeRollBuffer ??= {};
+    state.initiativeRollBuffer[groupId] = value;
+    await group.update({ initiative: value });
+
+    state.pendingInitiativeGroups = (state.pendingInitiativeGroups ?? []).filter(id => id !== groupId);
+    await setEngineState(this.#combat, state);
+    this.#emit();
+
+    if ( state.pendingInitiativeGroups.length === 0 ) {
+      await this.#finalizeInitiativeOrder(state);
+    }
+  }
+
+  /** Starts random-pool initiative rolling for all groups. */
+  async #initiateRandomPoolRolling(state) {
+    const node = this.chain.find(n => n.type === PHASE_TYPES.INITIATIVE);
+    const formula = node?.formula ?? "1d6";
+    const gmAutoRoll = game.settings.get(MODULE_ID, SETTINGS.GM_AUTO_ROLL);
+
+    const groups = Array.from(this.#combat.groups ?? []).filter(g => (g.members?.size ?? 0) > 0);
+    if ( groups.length === 0 ) return;
+
+    state.pendingInitiativeGroups = [];
+    state.initiativeRollBuffer = {};
+
+    for ( const group of groups ) {
+      const members = [...(group.members ?? [])];
+      const pcMembers = members.filter(c => c.actor?.hasPlayerOwner);
+      const lastRoller = state.lastInitiativeRollers?.[group.id] ?? null;
+      const candidate = pcMembers.length > 0 ? this.#pickRandomPlayer(pcMembers, lastRoller) : null;
+
+      if ( candidate ) {
+        state.lastInitiativeRollers ??= {};
+        state.lastInitiativeRollers[group.id] = candidate.id;
+        state.pendingInitiativeGroups.push(group.id);
+        game.socket.emit(NETWORK.CHANNEL, {
+          type:         NETWORK.TYPES.INITIATIVE_REQUEST,
+          targetUserId: candidate.id,
+          combatId:     this.#combat.id,
+          groupId:      group.id,
+          groupName:    group.name,
+          formula
+        });
+      } else if ( gmAutoRoll ) {
+        await this.#rollSingleGroup(group, state.initiativeRollBuffer, formula);
+      } else {
+        const value = await this.#promptGMToRoll(group, formula);
+        if ( value != null ) {
+          state.initiativeRollBuffer[group.id] = value;
+          await group.update({ initiative: value });
+        }
+      }
+    }
+
+    if ( state.pendingInitiativeGroups.length === 0 ) {
+      await this.#finalizeInitiativeOrder(state);
+    } else {
+      await setEngineState(this.#combat, state);
+      this.#emit();
+    }
+  }
+
+  /** Sorts the roll buffer and advances the engine past the initiative step. */
+  async #finalizeInitiativeOrder(state) {
+    const node = this.chain.find(n => n.type === PHASE_TYPES.INITIATIVE);
+    const sortDesc = node?.sortDesc ?? true;
+    const buffer = state.initiativeRollBuffer ?? {};
+
+    const entries = Object.entries(buffer).map(([groupId, value]) => ({ groupId, value }));
+    entries.sort((a, b) => sortDesc ? b.value - a.value : a.value - b.value);
+    state.initiativeOrder = entries.map(r => r.groupId);
+    state.pendingInitiativeGroups = [];
+    state.initiativeRollBuffer = {};
+
+    state.expansion = expandChain(this.chain, this.#combat, state);
+    let nextIdx = state.stepIndex + 1;
+    while ( nextIdx < state.expansion.length && state.expansion[nextIdx]?.skipped ) nextIdx++;
+    state.stepIndex = nextIdx < state.expansion.length ? nextIdx
+      : Math.max(0, state.expansion.length - 1);
+
+    await setEngineState(this.#combat, state);
+    this.#emit();
+  }
+
+  /** Rolls a single group, posting to chat, using the `#rollingInitiative` guard. */
+  async #rollSingleGroup(group, rollBuffer, formula) {
+    this.#rollingInitiative = true;
+    try {
+      const roll = await new Roll(formula).evaluate();
+      rollBuffer[group.id] = roll.total;
+      await group.update({ initiative: roll.total });
+      await roll.toMessage({
+        flavor: game.i18n.format("OSRPHASE.Tracker.InitiativeRoll", { name: group.name })
+      });
+    } finally {
+      this.#rollingInitiative = false;
+    }
+  }
+
+  /** Opens the roll dialog on the GM's own screen; resolves with the roll total (or null if dismissed). */
+  #promptGMToRoll(group, formula) {
+    return new Promise(resolve => {
+      const dialog = new InitiativeRollDialog({
+        groupId:   group.id,
+        groupName: group.name,
+        formula,
+        combatId:  this.#combat.id,
+        isGM:      true,
+        onRoll:    resolve
+      });
+      dialog.render(true);
+    });
+  }
+
+  /** Returns a random active non-GM player who owns a combatant in the given list.
+   *  Excludes the player who rolled last round when alternatives exist. */
+  #pickRandomPlayer(pcMembers, excludeUserId = null) {
+    const seen = new Set();
+    const candidates = [];
+    for ( const combatant of pcMembers ) {
+      for ( const user of game.users ) {
+        if ( user.isGM || !user.active || seen.has(user.id) ) continue;
+        if ( combatant.actor?.testUserPermission(user, "OWNER") ) {
+          seen.add(user.id);
+          candidates.push(user);
+        }
+      }
+    }
+    if ( candidates.length === 0 ) return null;
+    const pool = candidates.length > 1 && excludeUserId
+      ? candidates.filter(u => u.id !== excludeUserId)
+      : candidates;
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   /**

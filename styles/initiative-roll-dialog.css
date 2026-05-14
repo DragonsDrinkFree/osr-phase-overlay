@@ -1,0 +1,53 @@
+/* OSR Initiative Roll Dialog */
+
+.osr-init-roll {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 20px;
+}
+
+.osr-init-roll__prompt {
+  font-size: 13px;
+  text-align: center;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.osr-init-roll__dice-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.osr-init-roll__dice-btn {
+  width: 90px;
+  height: 90px;
+  border-radius: 14px;
+  cursor: pointer;
+  background: rgba(255, 200, 50, 0.12);
+  border: 2px solid rgba(255, 200, 50, 0.4);
+  font-size: 52px;
+  color: rgba(255, 200, 50, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.osr-init-roll__dice-btn:hover {
+  background: rgba(255, 200, 50, 0.22);
+  transform: scale(1.05);
+}
+
+.osr-init-roll__dice-btn:active {
+  transform: scale(0.93);
+}
+
+.osr-init-roll__formula {
+  font-size: 11px;
+  opacity: 0.45;
+  letter-spacing: 0.05em;
+}

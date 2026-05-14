@@ -5,7 +5,9 @@ export const SETTINGS = Object.freeze({
   PHASE_CHAIN_MENU:    "phaseChainMenu",
   SHOW_FOR_PLAYERS:    "showForPlayers",
   DEFAULT_GROUPS:      "defaultGroups",
-  DEFAULT_GROUPS_MENU: "defaultGroupsMenu"
+  DEFAULT_GROUPS_MENU: "defaultGroupsMenu",
+  INITIATIVE_MODE:     "initiativeMode",
+  GM_AUTO_ROLL:        "gmAutoRoll"
 });
 
 export const FLAGS = Object.freeze({
@@ -35,7 +37,9 @@ export const HOOKS = Object.freeze({
 export const NETWORK = Object.freeze({
   CHANNEL: `module.${MODULE_ID}`,
   TYPES: Object.freeze({
-    DECLARATION: "declaration"
+    DECLARATION:        "declaration",
+    INITIATIVE_REQUEST: "initiativeRequest",
+    INITIATIVE_RESULT:  "initiativeResult"
   })
 });
 

@@ -24,7 +24,8 @@
     "styles/tracker.css",
     "styles/default-groups-menu.css",
     "styles/gm-declaration-dialog.css",
-    "styles/phase-config-menu.css"
+    "styles/phase-config-menu.css",
+    "styles/initiative-roll-dialog.css"
   ],
   "languages": [
     {
