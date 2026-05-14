@@ -36,6 +36,7 @@ export class PhaseEngine {
     this.bind(combat ?? null);
     if ( !combat ) { this.#emit(); return; }
     if ( !game.user.isGM ) { this.#emit(); return; }
+    if ( !combat.started ) { this.#emit(); return; }
     if ( !this.state ) {
       await setEngineState(combat, this.#makeInitialState(combat));
     }

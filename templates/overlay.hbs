@@ -94,16 +94,28 @@
 
       {{/each}}
     {{else}}
+    {{#if hasCombat}}{{#unless combatStarted}}{{#if isGM}}
+    <li class="osr-phase-overlay__card osr-phase-overlay__card--start-combat"
+        data-action="startCombat">
+      <i class="osr-phase-overlay__icon fa-solid fa-sword"></i>
+      <span class="osr-phase-overlay__label">{{localize 'OSRPHASE.Overlay.StartCombat'}}</span>
+    </li>
+    {{else}}
     <li class="osr-phase-overlay__card osr-phase-overlay__card--empty">
       <span class="osr-phase-overlay__label">{{localize 'OSRPHASE.Overlay.NoCombat'}}</span>
     </li>
+    {{/if}}{{/unless}}{{else}}
+    <li class="osr-phase-overlay__card osr-phase-overlay__card--empty">
+      <span class="osr-phase-overlay__label">{{localize 'OSRPHASE.Overlay.NoCombat'}}</span>
+    </li>
+    {{/if}}
     {{/if}}
 
   </ol>
 
   </div>{{!-- /.osr-phase-overlay__strip-row --}}
 
-  {{#if isGM}}
+  {{#if isGM}}{{#if combatStarted}}
   <div class="osr-phase-overlay__controls">
     <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--prev-round"
             data-action="prevRound" data-tooltip="{{localize 'OSRPHASE.Overlay.PrevRound'}}"
@@ -126,6 +138,6 @@
       <i class="fa-solid fa-chevrons-right"></i>
     </button>
   </div>
-  {{/if}}
+  {{/if}}{{/if}}
 
 </section>

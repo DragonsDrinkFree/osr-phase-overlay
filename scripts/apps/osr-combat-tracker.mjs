@@ -291,8 +291,41 @@ export class OSRCombatTracker extends CombatTracker {
   static async _onCreateGroup(_event, _target) {
     const combat = this.viewed;
     if ( !combat ) return;
+
+    const { DialogV2 } = foundry.applications.api;
+    let name = null;
+    let color = "#888888";
+
+    await DialogV2.wait({
+      window: { title: game.i18n.localize("OSRPHASE.Tracker.CreateGroupTitle"), icon: "fa-solid fa-users" },
+      content: `<div style="display:flex;flex-direction:column;gap:8px;padding:4px 0">
+        <div class="form-group">
+          <label>${game.i18n.localize("OSRPHASE.Tracker.GroupNameLabel")}</label>
+          <input type="text" name="grp-name" value="${game.i18n.localize("OSRPHASE.Tracker.NewGroup")}" style="width:100%">
+        </div>
+        <div class="form-group">
+          <label>${game.i18n.localize("OSRPHASE.DefaultGroups.ColorLabel")}</label>
+          <input type="color" name="grp-color" value="#888888">
+        </div>
+      </div>`,
+      buttons: [{
+        action: "create",
+        label: game.i18n.localize("OSRPHASE.Tracker.CreateGroupButton"),
+        icon: "fa-solid fa-plus",
+        default: true,
+        callback: (_event, button) => {
+          const root = button.closest(".application");
+          name  = root?.querySelector("[name=grp-name]")?.value?.trim() || null;
+          color = root?.querySelector("[name=grp-color]")?.value ?? "#888888";
+        }
+      }],
+      rejectClose: false
+    });
+
+    if ( !name ) return;
     await combat.createEmbeddedDocuments("CombatantGroup", [{
-      name: game.i18n.localize("OSRPHASE.Tracker.NewGroup")
+      name,
+      flags: { [MODULE_ID]: { [FLAGS.GROUP_COLOR]: color } }
     }]);
   }
 

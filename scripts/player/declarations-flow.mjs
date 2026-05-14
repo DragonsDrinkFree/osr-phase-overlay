@@ -35,6 +35,11 @@ function maybeOpenDialogs() {
   const current = phaseEngine.current();
   const inDeclaration = !!combat && !!current && current.type === PHASE_TYPES.DECLARATION;
 
+  if ( !combat?.started ) {
+    closeAllDialogs();
+    return;
+  }
+
   if ( game.user.isGM ) {
     maybeManageGMDialog(combat, inDeclaration);
     return;

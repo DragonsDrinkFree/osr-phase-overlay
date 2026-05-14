@@ -39,6 +39,29 @@ async function createDefaultGroups(combat) {
   if ( updates.length ) await combat.updateEmbeddedDocuments("Combatant", updates);
 }
 
+async function assignCombatantToGroup(combatant, combat) {
+  if ( combatant._source.group ) return;
+  let defs;
+  try { defs = game.settings.get(MODULE_ID, SETTINGS.DEFAULT_GROUPS); }
+  catch ( _err ) { defs = DEFAULT_GROUP_DEFINITIONS; }
+  if ( !defs?.length ) return;
+
+  for ( const def of defs ) {
+    if ( !def.rules?.length ) continue;
+    if ( !matchesCombatant(combatant, def) ) continue;
+    const defName = def.name.startsWith("OSRPHASE.") ? game.i18n.localize(def.name) : def.name;
+    const group = [...combat.groups].find(g => g.name === defName);
+    if ( group ) {
+      await combatant.update({ group: group.id });
+      return;
+    }
+  }
+}
+
+// Serializes concurrent createCombatant hooks for the same combat so createDefaultGroups
+// is only called once even when multiple tokens are added in a single batch.
+const _groupInitPromises = new Map();
+
 /**
  * Wire Foundry Combat hooks to the phase engine and overlay.
  *
@@ -46,6 +69,29 @@ async function createDefaultGroups(combat) {
  *   but should not be referenced before that has run.
  */
 export function registerCombatHooks(getOverlay) {
+
+  Hooks.on("createCombatant", async (combatant, _options, _userId) => {
+    if ( !game.user.isGM ) return;
+    if ( game.users.activeGM?.id !== game.user.id ) return;
+    const combat = combatant.parent;
+    if ( !combat || combat.started ) return;
+
+    if ( _groupInitPromises.has(combat.id) ) {
+      // Another hook is creating default groups — wait, then assign this combatant.
+      await _groupInitPromises.get(combat.id);
+      await assignCombatantToGroup(combatant, combat);
+      return;
+    }
+
+    if ( combat.groups.size === 0 ) {
+      // Set the promise synchronously (before any await) so concurrent hooks see it immediately.
+      const p = createDefaultGroups(combat).finally(() => _groupInitPromises.delete(combat.id));
+      _groupInitPromises.set(combat.id, p);
+      await p;
+    } else {
+      await assignCombatantToGroup(combatant, combat);
+    }
+  });
 
   Hooks.on("combatStart", async (combat, _updateData) => {
     if ( game.user.isGM ) {

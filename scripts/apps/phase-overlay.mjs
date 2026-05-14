@@ -21,7 +21,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       declare:              PhaseOverlay.#onDeclare,
       prevRound:            PhaseOverlay.#onPrevRound,
       nextRound:            PhaseOverlay.#onNextRound,
-      toggleDeclarations:   PhaseOverlay.#onToggleDeclarations
+      toggleDeclarations:   PhaseOverlay.#onToggleDeclarations,
+      startCombat:          PhaseOverlay.#onStartCombat
     }
   };
 
@@ -56,6 +57,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     return {
       isGM: game.user.isGM,
       hasCombat: !!combat,
+      combatStarted: !!combat?.started,
       hasSteps: items.length > 0,
       steps: items,
       canGoBack:   expansion.length > 0 && stepIndex > 0,
@@ -266,7 +268,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       try { return game.settings.get(MODULE_ID, SETTINGS.SHOW_FOR_PLAYERS) ?? true; }
       catch ( _err ) { return true; }
     })();
-    const visible = !!phaseEngine.combat && (game.user.isGM || showForPlayers);
+    const started = !!phaseEngine.combat?.started;
+    const visible = !!phaseEngine.combat && (game.user.isGM || (showForPlayers && started));
     this.element.hidden = !visible;
   }
 
@@ -309,5 +312,9 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onToggleDeclarations(_event, _target) {
     toggleDeclarationsForCurrentUser();
+  }
+
+  static async #onStartCombat() {
+    await phaseEngine.combat?.startCombat();
   }
 }
