@@ -1,17 +1,109 @@
-{{!-- Stub editor: read-only JSON view + reset. Full editor lands in a later iteration. --}}
+{{!-- Graphical phase chain editor. Phase cards + editable Declarations panel. --}}
 <form class="osr-phase-config">
-  <p class="notes">{{localize 'OSRPHASE.ConfigMenu.ReadOnlyNotice'}}</p>
+  <div class="phase-cfg__body">
 
-  <label for="osr-phase-config-json">{{localize 'OSRPHASE.Settings.PhaseChain.Name'}}</label>
-  <textarea id="osr-phase-config-json" name="phaseChainJson" rows="20" readonly>{{chainJson}}</textarea>
+    {{!-- Phase Chain --}}
+    <section class="phase-cfg__section">
+      <div class="phase-cfg__section-header">
+        <h3 class="phase-cfg__section-title">{{localize 'OSRPHASE.ConfigMenu.PhaseChain'}}</h3>
+      </div>
+      <div class="phase-cfg__chain">
+        {{#each sections as |sec|}}
 
-  <footer class="form-footer">
+          {{#if sec.isGroup}}
+          <div class="phase-cfg__group-block">
+            <div class="phase-cfg__group-header">
+              <i class="fa-solid fa-users-rectangle"></i>
+              <span>{{sec.label}}</span>
+              <span class="phase-cfg__group-note">per-group · initiative order</span>
+            </div>
+            <div class="phase-cfg__group-phases">
+              {{#each sec.phases as |p|}}
+              <div class="phase-cfg__phase-card phase-cfg__phase-card--{{p.type}}" data-phase-id="{{p.id}}">
+                <button type="button" class="phase-cfg__icon-btn" title="Change icon">
+                  <i class="{{p.icon}}"></i>
+                </button>
+                <div class="phase-cfg__icon-picker">
+                  {{#each ../../iconOptions as |opt|}}
+                  <button type="button" class="phase-cfg__icon-opt" data-icon="{{opt.cls}}" title="{{opt.label}}">
+                    <i class="{{opt.cls}}"></i>
+                  </button>
+                  {{/each}}
+                </div>
+                <input type="hidden" data-icon-input name="phase-{{p.id}}-icon" value="{{p.icon}}">
+                <input class="phase-cfg__label-input" type="text" name="phase-{{p.id}}-label" value="{{p.label}}">
+                {{#if p.isSpecial}}<span class="phase-cfg__special-badge">special</span>{{/if}}
+              </div>
+              {{/each}}
+            </div>
+          </div>
+
+          {{else}}
+          {{#each sec.phases as |p|}}
+          <div class="phase-cfg__phase-card phase-cfg__phase-card--{{p.type}}" data-phase-id="{{p.id}}">
+            <button type="button" class="phase-cfg__icon-btn" title="Change icon">
+              <i class="{{p.icon}}"></i>
+            </button>
+            <div class="phase-cfg__icon-picker">
+              {{#each ../iconOptions as |opt|}}
+              <button type="button" class="phase-cfg__icon-opt" data-icon="{{opt.cls}}" title="{{opt.label}}">
+                <i class="{{opt.cls}}"></i>
+              </button>
+              {{/each}}
+            </div>
+            <input type="hidden" data-icon-input name="phase-{{p.id}}-icon" value="{{p.icon}}">
+            <input class="phase-cfg__label-input" type="text" name="phase-{{p.id}}-label" value="{{p.label}}">
+          </div>
+          {{/each}}
+          {{/if}}
+
+        {{/each}}
+      </div>
+    </section>
+
+    {{!-- Declarations --}}
+    <section class="phase-cfg__section">
+      <div class="phase-cfg__section-header">
+        <h3 class="phase-cfg__section-title">{{localize 'OSRPHASE.ConfigMenu.Declarations'}}</h3>
+        <button type="button" data-action="addDeclaration" class="phase-cfg__add-btn">
+          <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.ConfigMenu.AddDeclaration'}}
+        </button>
+      </div>
+      <div class="phase-cfg__declarations">
+        {{#if declarations}}
+          {{#each declarations as |d|}}
+          <div class="phase-cfg__decl-card">
+            <span class="phase-cfg__decl-icon"><i class="{{d.icon}}"></i></span>
+            <span class="phase-cfg__decl-name">{{d.label}}</span>
+            {{#if d.unlocksPhaseLabel}}
+            <span class="phase-cfg__decl-unlocks">→ {{d.unlocksPhaseLabel}}</span>
+            {{/if}}
+            <div class="phase-cfg__decl-actions">
+              <button type="button" class="phase-cfg__decl-edit" data-action="editDeclaration"
+                      data-decl-idx="{{d.idx}}" title="Edit">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button type="button" class="phase-cfg__decl-remove" data-action="removeDeclaration"
+                      data-decl-idx="{{d.idx}}" title="Delete">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </div>
+          {{/each}}
+        {{else}}
+          <p class="phase-cfg__empty">{{localize 'OSRPHASE.ConfigMenu.NoDeclarations'}}</p>
+        {{/if}}
+      </div>
+    </section>
+
+  </div>
+
+  <footer class="phase-cfg__footer">
     <button type="button" data-action="reset">
-      <i class="fa-solid fa-rotate-left"></i>
-      {{localize 'OSRPHASE.ConfigMenu.Reset'}}
+      <i class="fa-solid fa-rotate-left"></i> {{localize 'OSRPHASE.ConfigMenu.Reset'}}
     </button>
-    <button type="button" data-action="close">
-      {{localize 'OSRPHASE.ConfigMenu.Close'}}
+    <button type="button" data-action="save" class="bright">
+      <i class="fa-solid fa-floppy-disk"></i> {{localize 'OSRPHASE.ConfigMenu.Save'}}
     </button>
   </footer>
 </form>

@@ -255,10 +255,23 @@ export class PhaseEngine {
     return hasAnyPlayer;
   }
 
+  /** True if every non-player combatant has a declaration entry, or there are none. */
+  allNPCsDeclared() {
+    const combat = this.#combat;
+    const state = this.state;
+    if ( !combat || !state ) return true;
+    for ( const c of combat.combatants ) {
+      if ( c.actor?.hasPlayerOwner ) continue;
+      if ( !(c.id in state.declarations) ) return false;
+    }
+    return true;
+  }
+
   async #maybeAutoAdvanceFromDeclaration() {
     const current = this.current();
     if ( current?.type !== PHASE_TYPES.DECLARATION ) return;
     if ( !this.allPlayerCombatantsDeclared() ) return;
+    if ( !this.allNPCsDeclared() ) return;
     await this.advance();
   }
 

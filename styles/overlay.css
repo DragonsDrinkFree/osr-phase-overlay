@@ -117,6 +117,15 @@
 
 /* Future — default appearance (no rule needed; uses base .osr-phase-overlay__card). */
 
+/* Clickable declaration card — only rendered when the Declaration phase is current. */
+.osr-phase-overlay__card[data-action="toggleDeclarations"] {
+  cursor: pointer;
+}
+
+.osr-phase-overlay__card[data-action="toggleDeclarations"]:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
 /* Skipped — orthogonal to past/current/future; renders on top of any state. */
 .osr-phase-overlay__card--skipped {
   opacity: 0.3;

@@ -1,0 +1,42 @@
+<form class="decl-editor standard-form">
+  <div class="decl-editor__body">
+
+    <div class="decl-editor__identity">
+      <button type="button" class="phase-cfg__icon-btn" title="Change icon">
+        <i class="{{decl.icon}}"></i>
+      </button>
+      <div class="phase-cfg__icon-picker">
+        {{#each iconOptions as |opt|}}
+        <button type="button" class="phase-cfg__icon-opt" data-icon="{{opt.cls}}" title="{{opt.label}}">
+          <i class="{{opt.cls}}"></i>
+        </button>
+        {{/each}}
+      </div>
+      <input type="hidden" data-icon-input value="{{decl.icon}}">
+      <input type="text" name="label" class="decl-editor__name-input" value="{{decl.label}}"
+             placeholder="Declaration name…">
+    </div>
+
+    <div class="form-group">
+      <label>{{localize "OSRPHASE.DeclEditor.Description"}}</label>
+      <prose-mirror name="description" collaborate="false">{{{decl.description}}}</prose-mirror>
+    </div>
+
+    <div class="form-group decl-editor__unlock">
+      <label>{{localize "OSRPHASE.ConfigMenu.UnlocksPhase"}}</label>
+      <select name="unlocksPhase">
+        <option value="">{{localize "OSRPHASE.ConfigMenu.UnlocksNone"}}</option>
+        {{#each availablePhases as |p|}}
+        <option value="{{p.id}}"{{#if (eq decl.unlocksPhase p.id)}} selected{{/if}}>{{p.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+
+  </div>
+
+  <footer class="decl-editor__footer">
+    <button type="button" data-action="save" class="bright">
+      <i class="fa-solid fa-floppy-disk"></i> {{localize "OSRPHASE.DeclEditor.Save"}}
+    </button>
+  </footer>
+</form>

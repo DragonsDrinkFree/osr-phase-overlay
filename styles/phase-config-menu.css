@@ -1,0 +1,348 @@
+/* OSR Phase Overlay — Phase Chain Builder
+ * Graphical editor for the phase chain and declarations config.
+ * Scoped to .osr-phase-config (the form root).
+ */
+
+.osr-phase-config {
+  display: flex;
+  flex-direction: column;
+}
+
+.phase-cfg__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 14px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* -------------------------------------------- */
+/*  Section headers                             */
+/* -------------------------------------------- */
+
+.phase-cfg__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phase-cfg__section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.phase-cfg__section-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  opacity: 0.55;
+}
+
+/* -------------------------------------------- */
+/*  Phase chain strip                           */
+/* -------------------------------------------- */
+
+.phase-cfg__chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* Individual phase card — mirrors overlay pill visual */
+.phase-cfg__phase-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.phase-cfg__phase-card--special {
+  border-left: 3px solid rgba(180, 120, 255, 0.55);
+}
+
+/* GROUP block: spans full width, children in a row inside */
+.phase-cfg__group-block {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.phase-cfg__group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+}
+
+.phase-cfg__group-note {
+  font-weight: 400;
+  font-size: 10px;
+  opacity: 0.55;
+  margin-left: auto;
+}
+
+.phase-cfg__group-phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+}
+
+/* -------------------------------------------- */
+/*  Icon picker button                          */
+/* -------------------------------------------- */
+
+.phase-cfg__icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  color: inherit;
+  line-height: 1;
+}
+
+.phase-cfg__icon-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+/* Icon picker popover grid — mounted to document.body so overflow/stacking never clips it */
+.phase-cfg__icon-picker {
+  display: none;
+  position: fixed;
+  z-index: 9999;
+  background: rgba(20, 16, 12, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  padding: 6px;
+  grid-template-columns: repeat(4, 30px);
+  gap: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.phase-cfg__icon-picker.is-open {
+  display: grid;
+}
+
+.phase-cfg__icon-opt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  color: inherit;
+}
+
+.phase-cfg__icon-opt:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+/* -------------------------------------------- */
+/*  Phase label inline input                    */
+/* -------------------------------------------- */
+
+.phase-cfg__label-input {
+  min-width: 70px;
+  max-width: 140px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  padding: 3px 6px;
+  font-size: 12px;
+  color: inherit;
+}
+
+.phase-cfg__special-badge {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 1px 5px;
+  border-radius: 10px;
+  background: rgba(180, 120, 255, 0.2);
+  color: rgba(200, 160, 255, 0.9);
+}
+
+/* -------------------------------------------- */
+/*  Declarations panel                          */
+/* -------------------------------------------- */
+
+.phase-cfg__declarations {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phase-cfg__decl-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+}
+
+.phase-cfg__decl-icon {
+  flex: 0 0 auto;
+  width: 24px;
+  text-align: center;
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.phase-cfg__decl-name {
+  flex: 1 1 auto;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phase-cfg__decl-unlocks {
+  flex: 0 0 auto;
+  font-size: 11px;
+  opacity: 0.5;
+  font-style: italic;
+}
+
+.phase-cfg__decl-actions {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.phase-cfg__decl-edit {
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  cursor: pointer;
+  color: inherit;
+  line-height: 1;
+}
+
+.phase-cfg__decl-edit:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.phase-cfg__decl-remove {
+  padding: 4px 8px;
+  background: rgba(200, 60, 60, 0.15);
+  border: 1px solid rgba(200, 60, 60, 0.3);
+  border-radius: 4px;
+  cursor: pointer;
+  color: rgba(255, 120, 120, 0.85);
+  line-height: 1;
+}
+
+.phase-cfg__decl-remove:hover {
+  background: rgba(200, 60, 60, 0.3);
+}
+
+/* -------------------------------------------- */
+/*  Declaration editor dialog                   */
+/* -------------------------------------------- */
+
+.decl-editor {
+  display: flex;
+  flex-direction: column;
+}
+
+.decl-editor__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.decl-editor__identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.decl-editor__name-input {
+  flex: 1 1 auto;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.decl-editor__unlock {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.decl-editor__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* -------------------------------------------- */
+/*  Toolbar buttons                             */
+/* -------------------------------------------- */
+
+.phase-cfg__add-btn {
+  font-size: 11px;
+  padding: 3px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.phase-cfg__add-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.phase-cfg__empty {
+  font-style: italic;
+  opacity: 0.5;
+  text-align: center;
+  padding: 12px;
+  margin: 0;
+}
+
+/* -------------------------------------------- */
+/*  Footer                                      */
+/* -------------------------------------------- */
+
+.phase-cfg__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}

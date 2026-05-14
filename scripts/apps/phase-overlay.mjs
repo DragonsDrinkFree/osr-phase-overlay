@@ -1,5 +1,6 @@
 import { MODULE_ID, HOOKS, SETTINGS, PHASE_TYPES, FLAGS } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
+import { toggleDeclarationsForCurrentUser } from "../player/declarations-flow.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -15,11 +16,12 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     tag: "nav",
     window: { frame: false, positioned: false },
     actions: {
-      advance:   PhaseOverlay.#onAdvance,
-      back:      PhaseOverlay.#onBack,
-      declare:   PhaseOverlay.#onDeclare,
-      prevRound: PhaseOverlay.#onPrevRound,
-      nextRound: PhaseOverlay.#onNextRound
+      advance:              PhaseOverlay.#onAdvance,
+      back:                 PhaseOverlay.#onBack,
+      declare:              PhaseOverlay.#onDeclare,
+      prevRound:            PhaseOverlay.#onPrevRound,
+      nextRound:            PhaseOverlay.#onNextRound,
+      toggleDeclarations:   PhaseOverlay.#onToggleDeclarations
     }
   };
 
@@ -106,7 +108,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
         declarationsStatus: step.type === PHASE_TYPES.DECLARATION
           ? this.#computeDeclarationStatus(combat, declarations) : null,
         initiativeResults: step.type === PHASE_TYPES.INITIATIVE
-          ? this.#computeInitiativeResults(combat, state) : null
+          ? this.#computeInitiativeResults(combat, state) : null,
+        isDeclarationInteractive: step.type === PHASE_TYPES.DECLARATION && status === "current"
       });
     };
 
@@ -213,15 +216,17 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( !combat ) return null;
     const pcs = [];
     let hasGM = false;
+    let allNPCsDeclared = true;
     for ( const c of combat.combatants ) {
       if ( c.actor?.hasPlayerOwner ) {
         pcs.push({ id: c.id, name: c.name, isPC: true, isGMRow: false, declared: c.id in declarations });
       } else {
         hasGM = true;
+        if ( !(c.id in declarations) ) allNPCsDeclared = false;
       }
     }
     const list = [...pcs];
-    if ( hasGM ) list.push({ id: "__gm__", name: game.i18n.localize("OSRPHASE.Overlay.GMCombatants"), isPC: false, isGMRow: true, declared: false });
+    if ( hasGM ) list.push({ id: "__gm__", name: game.i18n.localize("OSRPHASE.Overlay.GMCombatants"), isPC: false, isGMRow: true, declared: allNPCsDeclared });
     return list;
   }
 
@@ -300,5 +305,9 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onNextRound(_event, _target) {
     const combat = phaseEngine.combat;
     if ( combat ) await combat.nextRound();
+  }
+
+  static #onToggleDeclarations(_event, _target) {
+    toggleDeclarationsForCurrentUser();
   }
 }

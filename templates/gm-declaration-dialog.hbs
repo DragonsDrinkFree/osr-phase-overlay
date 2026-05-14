@@ -1,0 +1,31 @@
+<form class="osr-gm-declaration standard-form">
+  {{#if hasNPCs}}
+  <div class="gm-decl__groups">
+    {{#each groups as |g|}}
+    <section class="gm-decl__group"{{#if g.color}} style="--group-color: {{g.color}}"{{/if}}>
+      <header class="gm-decl__group-header">{{g.name}}</header>
+      {{#each g.combatants as |c|}}
+      <div class="gm-decl__row" data-combatant-id="{{c.id}}">
+        <img class="gm-decl__img" src="{{c.img}}" alt="{{c.name}}">
+        <span class="gm-decl__name">{{c.name}}</span>
+        <select class="gm-decl__select" data-combatant-id="{{c.id}}">
+          <option value="">{{localize "OSRPHASE.Declaration.None"}}</option>
+          {{#each c.declarationOptions as |a|}}
+          <option value="{{a.id}}"{{#if a.isSelected}} selected{{/if}}>{{a.label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      {{/each}}
+    </section>
+    {{/each}}
+  </div>
+  {{else}}
+  <p class="gm-decl__empty">{{localize "OSRPHASE.GMDeclaration.NoNPCs"}}</p>
+  {{/if}}
+
+  <footer class="gm-decl__footer">
+    <button type="button" data-action="confirm" class="bright">
+      <i class="fa-solid fa-check"></i> {{localize "OSRPHASE.GMDeclaration.Confirm"}}
+    </button>
+  </footer>
+</form>

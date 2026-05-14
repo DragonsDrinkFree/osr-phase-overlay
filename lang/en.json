@@ -34,15 +34,30 @@
   "OSRPHASE.Overlay.InitiativeHeader": "Initiative Order",
   "OSRPHASE.Overlay.GMCombatants": "GM",
 
+  "OSRPHASE.GMDeclaration.Title":   "NPC Declarations",
+  "OSRPHASE.GMDeclaration.Confirm": "Confirm Declarations",
+  "OSRPHASE.GMDeclaration.NoNPCs":  "No NPC combatants in this encounter.",
+
   "OSRPHASE.Declaration.DialogTitle": "Declaration",
   "OSRPHASE.Declaration.DialogPrompt": "What does <strong>{name}</strong> intend to do this round?",
   "OSRPHASE.Declaration.None": "No Declaration",
 
   "OSRPHASE.ConfigMenu.Title": "Phase Chain Editor",
-  "OSRPHASE.ConfigMenu.ReadOnlyNotice": "Drag-and-drop editing is coming in a later iteration. For now you can view the current chain and reset to defaults.",
   "OSRPHASE.ConfigMenu.Reset": "Reset to Defaults",
   "OSRPHASE.ConfigMenu.ResetConfirm": "Reset the phase chain to the B/X default? Any current customizations will be lost.",
-  "OSRPHASE.ConfigMenu.Close": "Close",
+  "OSRPHASE.ConfigMenu.Save": "Save",
+  "OSRPHASE.ConfigMenu.Saved": "Phase chain saved.",
+  "OSRPHASE.ConfigMenu.PhaseChain": "Phase Chain",
+  "OSRPHASE.ConfigMenu.Declarations": "Declarations",
+  "OSRPHASE.ConfigMenu.AddDeclaration": "Add",
+  "OSRPHASE.ConfigMenu.NoDeclarations": "No declarations configured.",
+  "OSRPHASE.ConfigMenu.UnlocksPhase": "Unlocks phase:",
+  "OSRPHASE.ConfigMenu.UnlocksNone": "— none —",
+  "OSRPHASE.ConfigMenu.DescPlaceholder": "Hover description…",
+
+  "OSRPHASE.DeclEditor.Title":       "Edit Declaration",
+  "OSRPHASE.DeclEditor.Save":        "Save",
+  "OSRPHASE.DeclEditor.Description": "Description",
 
   "OSRPHASE.Tracker.NoCombat": "No active combat.",
   "OSRPHASE.Tracker.Unassigned": "Unassigned",

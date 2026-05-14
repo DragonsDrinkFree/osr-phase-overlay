@@ -1,10 +1,14 @@
 import { HOOKS, NETWORK, PHASE_TYPES, NO_DECLARATION } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
+import { GMDeclarationDialog } from "../apps/gm-declaration-dialog.mjs";
 
 const { DialogV2 } = foundry.applications.api;
 
 /** combatantId → open DialogV2 instance, so we don't spawn duplicates. */
 const openDialogs = new Map();
+
+/** The single GM declaration dialog instance, or null when closed. */
+let gmDialog = null;
 
 export function registerDeclarationFlow() {
   Hooks.on(HOOKS.STATE_CHANGED, () => maybeOpenDialogs());
@@ -27,10 +31,16 @@ export function registerDeclarationFlow() {
  * for the current user based on the active phase and existing declarations.
  */
 function maybeOpenDialogs() {
-  if ( game.user.isGM ) return;           // GMs use console / manual controls for v1
   const combat = phaseEngine.combat;
   const current = phaseEngine.current();
-  if ( !combat || !current || current.type !== PHASE_TYPES.DECLARATION ) {
+  const inDeclaration = !!combat && !!current && current.type === PHASE_TYPES.DECLARATION;
+
+  if ( game.user.isGM ) {
+    maybeManageGMDialog(combat, inDeclaration);
+    return;
+  }
+
+  if ( !inDeclaration ) {
     closeAllDialogs();
     return;
   }
@@ -38,7 +48,6 @@ function maybeOpenDialogs() {
   for ( const combatant of combat.combatants ) {
     if ( !isOwnedByMe(combatant) ) continue;
     if ( combatant.id in declarations ) {
-      // Already declared — close any open dialog for this combatant
       openDialogs.get(combatant.id)?.close();
       continue;
     }
@@ -47,9 +56,28 @@ function maybeOpenDialogs() {
   }
 }
 
+function maybeManageGMDialog(combat, inDeclaration) {
+  if ( !inDeclaration ) {
+    gmDialog?.close();
+    gmDialog = null;
+    return;
+  }
+  // If the dialog is already open (auto or manual), leave it alone until the phase ends.
+  if ( gmDialog?.rendered ) return;
+  const declarations = phaseEngine.state?.declarations ?? {};
+  const npcs = [...(combat?.combatants ?? [])].filter(c => !c.actor?.hasPlayerOwner);
+  if ( npcs.length === 0 ) return;
+  // Auto-open only when there are NPCs that still need to declare
+  if ( npcs.every(c => c.id in declarations) ) return;
+  gmDialog = new GMDeclarationDialog();
+  gmDialog.render(true);
+}
+
 function closeAllDialogs() {
   for ( const d of openDialogs.values() ) d.close();
   openDialogs.clear();
+  gmDialog?.close();
+  gmDialog = null;
 }
 
 function isOwnedByMe(combatant) {
@@ -57,9 +85,13 @@ function isOwnedByMe(combatant) {
 }
 
 function openDialogForCombatant(combatant, phaseStep) {
-  const actions = declarableActionsFor(phaseStep.nodeId);
+  const actionDefs = declarableActionsFor(phaseStep.nodeId);
+
+  // Map action id → description text for the hover pane
+  const descriptions = new Map(actionDefs.map(a => [a.id, a.description ?? ""]));
+
   const buttons = [
-    ...actions.map(a => ({
+    ...actionDefs.map(a => ({
       action: a.id,
       label: game.i18n.localize(a.label),
       icon: a.icon ?? null,
@@ -77,13 +109,46 @@ function openDialogForCombatant(combatant, phaseStep) {
   const title = `${game.i18n.localize("OSRPHASE.Declaration.DialogTitle")}: ${combatant.name}`;
   const prompt = game.i18n.format("OSRPHASE.Declaration.DialogPrompt", { name: combatant.name });
 
+  // Body-mounted tooltip — created in the render hook, removed on close.
+  let descTooltip = null;
+
   const dialog = new DialogV2({
     window: { title },
     content: `<p>${prompt}</p>`,
     buttons,
     rejectClose: false,
-    close: () => { openDialogs.delete(combatant.id); }
+    close: () => {
+      openDialogs.delete(combatant.id);
+      descTooltip?.remove();
+      descTooltip = null;
+    }
   });
+
+  // DialogV2 constructor doesn't process a render callback — use the standard hook instead.
+  const hookId = Hooks.on("renderDialogV2", (app, html) => {
+    if ( app !== dialog ) return;
+    Hooks.off("renderDialogV2", hookId);
+
+    descTooltip = document.createElement("div");
+    descTooltip.className = "decl-desc-tooltip";
+    descTooltip.hidden = true;
+    document.body.appendChild(descTooltip);
+
+    for ( const btn of html.querySelectorAll("button[data-action]") ) {
+      const desc = descriptions.get(btn.dataset.action) ?? "";
+      btn.addEventListener("mouseenter", () => {
+        if ( !desc ) return;
+        const rect = html.getBoundingClientRect();
+        descTooltip.innerHTML = desc;
+        descTooltip.style.top   = `${rect.bottom + 6}px`;
+        descTooltip.style.left  = `${rect.left}px`;
+        descTooltip.style.width = `${rect.width}px`;
+        descTooltip.hidden = false;
+      });
+      btn.addEventListener("mouseleave", () => { descTooltip.hidden = true; });
+    }
+  });
+
   openDialogs.set(combatant.id, dialog);
   dialog.render(true);
 }
@@ -97,6 +162,38 @@ function declarableActionsFor(nodeId) {
     if ( node.id === nodeId ) return node.actions ?? [];
   }
   return [];
+}
+
+/**
+ * Called by the overlay's toggleDeclarations action. Opens the appropriate declaration
+ * dialog if it's closed; closes it if already open. No-op outside the Declaration phase.
+ */
+export function toggleDeclarationsForCurrentUser() {
+  const combat = phaseEngine.combat;
+  const current = phaseEngine.current();
+  if ( !combat || !current || current.type !== PHASE_TYPES.DECLARATION ) return;
+
+  if ( game.user.isGM ) {
+    if ( gmDialog?.rendered ) {
+      gmDialog.close();
+      gmDialog = null;
+    } else {
+      gmDialog = new GMDeclarationDialog();
+      gmDialog.render(true);
+    }
+    return;
+  }
+
+  // Player: if any dialog is open → close all (toggle off); else force-open for all owned combatants.
+  if ( openDialogs.size > 0 ) {
+    closeAllDialogs();
+    return;
+  }
+  for ( const combatant of combat.combatants ) {
+    if ( !isOwnedByMe(combatant) ) continue;
+    if ( openDialogs.has(combatant.id) ) continue;
+    openDialogForCombatant(combatant, current);
+  }
 }
 
 function submitDeclaration(combatant, actionId) {

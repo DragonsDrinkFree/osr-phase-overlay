@@ -6,6 +6,7 @@ import { PhaseOverlay } from "./apps/phase-overlay.mjs";
 import { PhaseConfigMenu } from "./apps/phase-config-menu.mjs";
 import { DefaultGroupsMenu } from "./apps/default-groups-menu.mjs";
 import { OSRCombatTracker } from "./apps/osr-combat-tracker.mjs";
+import { GMDeclarationDialog } from "./apps/gm-declaration-dialog.mjs";
 import { registerCombatHooks } from "./hooks/combat-hooks.mjs";
 import { registerDeclarationFlow } from "./player/declarations-flow.mjs";
 

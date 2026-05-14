@@ -1,0 +1,108 @@
+/* OSR GM Declaration Dialog
+ * Single form showing all non-player combatants organised by group.
+ * Scoped to .osr-gm-declaration; leans on Foundry's .standard-form base.
+ */
+
+.osr-gm-declaration {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+
+.gm-decl__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gm-decl__group {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--group-color, rgba(255, 255, 255, 0.15));
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.gm-decl__group-header {
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.gm-decl__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  transition: background 0.1s;
+}
+
+.gm-decl__row:hover {
+  background: rgba(255, 255, 255, 0.05);
+  cursor: default;
+}
+
+.gm-decl__row:last-child {
+  border-bottom: none;
+}
+
+.gm-decl__img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.gm-decl__name {
+  flex: 1 1 auto;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gm-decl__select {
+  flex: 0 0 auto;
+  font-size: 12px;
+  max-width: 160px;
+}
+
+.gm-decl__empty {
+  font-style: italic;
+  opacity: 0.6;
+  text-align: center;
+  padding: 12px;
+}
+
+.gm-decl__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* -------------------------------------------- */
+/*  Player declaration — floating description   */
+/* -------------------------------------------- */
+
+.decl-desc-tooltip {
+  position: fixed;
+  z-index: 9999;
+  padding: 7px 12px;
+  background: rgba(20, 16, 12, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  font-size: 12px;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.45;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}

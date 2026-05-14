@@ -41,7 +41,8 @@
           data-node-id="{{s.nodeId}}"
           data-context-group="{{s.contextGroupId}}"
           {{#if s.hasGroup}}data-group-index="{{s.groupIndex}}"{{/if}}
-          {{#if s.groupColor}}style="--group-color: {{s.groupColor}}"{{/if}}>
+          {{#if s.groupColor}}style="--group-color: {{s.groupColor}}"{{/if}}
+          {{#if s.isDeclarationInteractive}}data-action="toggleDeclarations"{{/if}}>
 
         {{#if s.icon}}<i class="osr-phase-overlay__icon {{s.icon}}"></i>{{/if}}
 
@@ -61,9 +62,7 @@
           <ul>
             {{#each s.declarationsStatus as |c|}}
             <li class="{{#if c.declared}}declared{{/if}} {{#if c.isGMRow}}gm-row{{/if}} {{#unless c.isPC}}npc{{/unless}}">
-              {{#if c.isGMRow}}
-                <i class="fa-solid fa-chess-rook"></i>
-              {{else if c.declared}}
+              {{#if c.declared}}
                 <i class="fa-solid fa-square-check"></i>
               {{else}}
                 <i class="fa-regular fa-square"></i>
