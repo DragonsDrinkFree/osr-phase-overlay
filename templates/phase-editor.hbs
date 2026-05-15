@@ -1,0 +1,72 @@
+{{!-- Phase editor dialog — Name, Type, Icon, plus type-specific fields. --}}
+<form class="phase-editor">
+  <div class="phase-editor__body">
+
+    <div class="form-group">
+      <label>{{localize 'OSRPHASE.PhaseEditor.NameLabel'}}</label>
+      <input type="text" name="label" value="{{phase.label}}">
+    </div>
+
+    <div class="form-group">
+      <label>{{localize 'OSRPHASE.PhaseEditor.TypeLabel'}}</label>
+      <select name="type">
+        {{#each types as |t|}}<option value="{{t.value}}"{{#if t.selected}} selected{{/if}}>{{t.label}}</option>{{/each}}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>{{localize 'OSRPHASE.PhaseEditor.IconLabel'}}</label>
+      <div class="phase-editor__icon-row">
+        <button type="button" class="phase-cfg__icon-btn" title="{{localize 'OSRPHASE.PhaseEditor.ChangeIcon'}}">
+          <i class="{{phase.icon}}"></i>
+        </button>
+        <div class="phase-cfg__icon-picker">
+          {{#each iconOptions as |opt|}}
+          <button type="button" class="phase-cfg__icon-opt" data-icon="{{opt.cls}}" title="{{opt.label}}">
+            <i class="{{opt.cls}}"></i>
+          </button>
+          {{/each}}
+        </div>
+        <input type="hidden" data-icon-input name="phase-icon" value="{{phase.icon}}">
+        <span class="phase-editor__icon-hint"><i class="{{phase.icon}}"></i></span>
+      </div>
+    </div>
+
+    {{!-- Initiative-specific --}}
+    <div data-type-fields="initiative"{{#unless isInitiative}} hidden{{/unless}}>
+      <div class="form-group">
+        <label>{{localize 'OSRPHASE.PhaseEditor.FormulaLabel'}}</label>
+        <input type="text" name="formula" value="{{phase.formula}}" placeholder="1d6">
+      </div>
+    </div>
+
+    {{!-- Special-specific --}}
+    <div data-type-fields="special"{{#unless isSpecial}} hidden{{/unless}}>
+      <div class="form-group">
+        <label>{{localize 'OSRPHASE.PhaseEditor.RequiresDeclarationLabel'}}</label>
+        <select name="requiresDeclaration">
+          <option value="">—</option>
+          {{#each availableActions as |a|}}<option value="{{a.id}}"{{#if a.selected}} selected{{/if}}>{{a.label}}</option>{{/each}}
+        </select>
+      </div>
+    </div>
+
+    {{!-- Group-specific --}}
+    <div data-type-fields="group"{{#unless isGroup}} hidden{{/unless}}>
+      <div class="form-group">
+        <label>{{localize 'OSRPHASE.PhaseEditor.IterationOrderLabel'}}</label>
+        <select name="iterationOrder">
+          <option value="initiative-desc"{{#if iterDescSelected}} selected{{/if}}>{{localize 'OSRPHASE.PhaseEditor.IterDescLabel'}}</option>
+          <option value="initiative-asc"{{#if iterAscSelected}} selected{{/if}}>{{localize 'OSRPHASE.PhaseEditor.IterAscLabel'}}</option>
+        </select>
+      </div>
+    </div>
+
+  </div>
+
+  <footer class="phase-editor__footer">
+    <button type="button" data-action="save" class="bright">
+      <i class="fa-solid fa-floppy-disk"></i> {{localize 'OSRPHASE.PhaseEditor.Save'}}
+    </button>
+  </footer>
+</form>

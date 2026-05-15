@@ -1,4 +1,4 @@
-{{!-- Graphical phase chain editor. Phase cards + editable Declarations panel. --}}
+{{!-- Graphical phase chain editor. Phase chain + Declarations sections. --}}
 <form class="osr-phase-config">
   <div class="phase-cfg__body">
 
@@ -8,56 +8,78 @@
         <h3 class="phase-cfg__section-title">{{localize 'OSRPHASE.ConfigMenu.PhaseChain'}}</h3>
       </div>
       <div class="phase-cfg__chain">
-        {{#each sections as |sec|}}
+        {{#each nodes as |node|}}
 
-          {{#if sec.isGroup}}
-          <div class="phase-cfg__group-block">
-            <div class="phase-cfg__group-header">
-              <i class="fa-solid fa-users-rectangle"></i>
-              <span>{{sec.label}}</span>
-              <span class="phase-cfg__group-note">per-group · initiative order</span>
+        {{#if node.isGroup}}
+        <div class="phase-cfg__group-block">
+          <div class="phase-cfg__group-header">
+            <i class="fa-solid fa-users-rectangle"></i>
+            <span class="phase-cfg__group-name">{{node.label}}</span>
+            <span class="phase-cfg__type-badge">per-group</span>
+            <div class="phase-cfg__card-actions">
+              <button type="button" class="phase-cfg__move-btn" title="Move up"
+                      data-action="movePhaseUp" data-phase-id="{{node.id}}"
+                      {{#if node.isFirst}}disabled{{/if}}><i class="fa-solid fa-chevron-up"></i></button>
+              <button type="button" class="phase-cfg__move-btn" title="Move down"
+                      data-action="movePhaseDown" data-phase-id="{{node.id}}"
+                      {{#if node.isLast}}disabled{{/if}}><i class="fa-solid fa-chevron-down"></i></button>
+              <button type="button" class="phase-cfg__edit-btn" title="Edit"
+                      data-action="editPhase" data-phase-id="{{node.id}}"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" class="phase-cfg__remove-btn" title="Remove"
+                      data-action="removePhase" data-phase-id="{{node.id}}"><i class="fa-solid fa-trash"></i></button>
             </div>
-            <div class="phase-cfg__group-phases">
-              {{#each sec.phases as |p|}}
-              <div class="phase-cfg__phase-card phase-cfg__phase-card--{{p.type}}" data-phase-id="{{p.id}}">
-                <button type="button" class="phase-cfg__icon-btn" title="Change icon">
-                  <i class="{{p.icon}}"></i>
-                </button>
-                <div class="phase-cfg__icon-picker">
-                  {{#each ../../iconOptions as |opt|}}
-                  <button type="button" class="phase-cfg__icon-opt" data-icon="{{opt.cls}}" title="{{opt.label}}">
-                    <i class="{{opt.cls}}"></i>
-                  </button>
-                  {{/each}}
-                </div>
-                <input type="hidden" data-icon-input name="phase-{{p.id}}-icon" value="{{p.icon}}">
-                <input class="phase-cfg__label-input" type="text" name="phase-{{p.id}}-label" value="{{p.label}}">
-                {{#if p.isSpecial}}<span class="phase-cfg__special-badge">special</span>{{/if}}
+          </div>
+          <div class="phase-cfg__group-phases">
+            {{#each node.children as |child|}}
+            <div class="phase-cfg__phase-card phase-cfg__phase-card--{{child.type}}">
+              <i class="{{child.icon}} phase-cfg__card-icon"></i>
+              <span class="phase-cfg__card-label">{{child.label}}</span>
+              <span class="phase-cfg__type-badge">{{child.type}}</span>
+              <div class="phase-cfg__card-actions">
+                <button type="button" class="phase-cfg__move-btn" title="Move up"
+                        data-action="movePhaseUp" data-phase-id="{{child.id}}"
+                        {{#if child.isFirst}}disabled{{/if}}><i class="fa-solid fa-chevron-up"></i></button>
+                <button type="button" class="phase-cfg__move-btn" title="Move down"
+                        data-action="movePhaseDown" data-phase-id="{{child.id}}"
+                        {{#if child.isLast}}disabled{{/if}}><i class="fa-solid fa-chevron-down"></i></button>
+                <button type="button" class="phase-cfg__edit-btn" title="Edit"
+                        data-action="editPhase" data-phase-id="{{child.id}}"><i class="fa-solid fa-pen"></i></button>
+                <button type="button" class="phase-cfg__remove-btn" title="Remove"
+                        data-action="removePhase" data-phase-id="{{child.id}}"><i class="fa-solid fa-trash"></i></button>
               </div>
-              {{/each}}
             </div>
-          </div>
-
-          {{else}}
-          {{#each sec.phases as |p|}}
-          <div class="phase-cfg__phase-card phase-cfg__phase-card--{{p.type}}" data-phase-id="{{p.id}}">
-            <button type="button" class="phase-cfg__icon-btn" title="Change icon">
-              <i class="{{p.icon}}"></i>
+            {{/each}}
+            <button type="button" class="phase-cfg__add-child-btn" data-action="addChildPhase" data-group-id="{{node.id}}">
+              <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.PhaseEditor.AddChildPhase'}}
             </button>
-            <div class="phase-cfg__icon-picker">
-              {{#each ../iconOptions as |opt|}}
-              <button type="button" class="phase-cfg__icon-opt" data-icon="{{opt.cls}}" title="{{opt.label}}">
-                <i class="{{opt.cls}}"></i>
-              </button>
-              {{/each}}
-            </div>
-            <input type="hidden" data-icon-input name="phase-{{p.id}}-icon" value="{{p.icon}}">
-            <input class="phase-cfg__label-input" type="text" name="phase-{{p.id}}-label" value="{{p.label}}">
           </div>
-          {{/each}}
-          {{/if}}
+        </div>
+
+        {{else}}
+        <div class="phase-cfg__phase-card phase-cfg__phase-card--{{node.type}}">
+          <i class="{{node.icon}} phase-cfg__card-icon"></i>
+          <span class="phase-cfg__card-label">{{node.label}}</span>
+          <span class="phase-cfg__type-badge">{{node.type}}</span>
+          <div class="phase-cfg__card-actions">
+            <button type="button" class="phase-cfg__move-btn" title="Move up"
+                    data-action="movePhaseUp" data-phase-id="{{node.id}}"
+                    {{#if node.isFirst}}disabled{{/if}}><i class="fa-solid fa-chevron-up"></i></button>
+            <button type="button" class="phase-cfg__move-btn" title="Move down"
+                    data-action="movePhaseDown" data-phase-id="{{node.id}}"
+                    {{#if node.isLast}}disabled{{/if}}><i class="fa-solid fa-chevron-down"></i></button>
+            <button type="button" class="phase-cfg__edit-btn" title="Edit"
+                    data-action="editPhase" data-phase-id="{{node.id}}"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="phase-cfg__remove-btn" title="Remove"
+                    data-action="removePhase" data-phase-id="{{node.id}}"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+        {{/if}}
 
         {{/each}}
+
+        <button type="button" class="phase-cfg__add-phase-btn" data-action="addPhase">
+          <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.PhaseEditor.AddPhase'}}
+        </button>
       </div>
     </section>
 
@@ -101,6 +123,12 @@
   <footer class="phase-cfg__footer">
     <button type="button" data-action="reset">
       <i class="fa-solid fa-rotate-left"></i> {{localize 'OSRPHASE.ConfigMenu.Reset'}}
+    </button>
+    <button type="button" data-action="exportChain">
+      <i class="fa-solid fa-file-export"></i> {{localize 'OSRPHASE.PhaseEditor.ExportLabel'}}
+    </button>
+    <button type="button" data-action="importChain">
+      <i class="fa-solid fa-file-import"></i> {{localize 'OSRPHASE.PhaseEditor.ImportLabel'}}
     </button>
     <button type="button" data-action="save" class="bright">
       <i class="fa-solid fa-floppy-disk"></i> {{localize 'OSRPHASE.ConfigMenu.Save'}}
