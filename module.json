@@ -25,7 +25,8 @@
     "styles/default-groups-menu.css",
     "styles/gm-declaration-dialog.css",
     "styles/phase-config-menu.css",
-    "styles/initiative-roll-dialog.css"
+    "styles/initiative-roll-dialog.css",
+    "styles/player-declaration-dialog.css"
   ],
   "languages": [
     {
@@ -35,8 +36,5 @@
     }
   ],
   "description": "An Overlay/Management system for handling Old-school Phase based combat (B/X Styled)",
-  "url": "https://github.com/DragonsDrinkFree/osr-phase-overlay/",
-  "manifest": "https://github.com/DragonsDrinkFree/osr-phase-overlay/releases/latest/download/module.json",
-  "download": "https://github.com/DragonsDrinkFree/osr-phase-overlay/releases/download/0.1.0/osr-phase-overlay.zip",
   "socket": true
 }

@@ -1,0 +1,46 @@
+{{!--
+  Player declaration dialog — two-panel layout.
+  Left: scrollable roster with per-character checkmarks.
+  Right: declaration action buttons for the currently selected character.
+--}}
+<div class="player-decl">
+
+  {{!-- ── Roster sidebar ── --}}
+  <aside class="player-decl__roster">
+    {{#each roster as |c|}}
+    <button type="button"
+            class="player-decl__char{{#if c.isSelected}} player-decl__char--selected{{/if}}{{#if c.declared}} player-decl__char--done{{/if}}"
+            data-action="selectCombatant"
+            data-combatant-id="{{c.id}}">
+      <span class="player-decl__char-status" aria-hidden="true">
+        {{#if c.declared}}
+          <i class="fa-solid fa-circle-check"></i>
+        {{else}}
+          <i class="fa-regular fa-circle"></i>
+        {{/if}}
+      </span>
+      <img class="player-decl__char-img" src="{{c.img}}" alt="{{c.name}}">
+      <span class="player-decl__char-name">{{c.name}}</span>
+    </button>
+    {{/each}}
+  </aside>
+
+  {{!-- ── Declaration panel ── --}}
+  <div class="player-decl__panel">
+    {{#if selectedId}}
+    <p class="player-decl__prompt">{{{prompt}}}</p>
+    <div class="player-decl__actions">
+      {{#each actions as |a|}}
+      <button type="button"
+              class="player-decl__action-btn{{#if a.isCurrent}} player-decl__action-btn--active{{/if}}{{#if a.isNone}} player-decl__action-btn--none{{/if}}"
+              data-action="declare"
+              data-decl-id="{{a.id}}">
+        {{#if a.icon}}<i class="{{a.icon}}"></i>{{/if}}
+        {{a.label}}
+      </button>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>
+
+</div>
