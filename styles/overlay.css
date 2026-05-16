@@ -11,6 +11,7 @@
   transform: translateX(-50%);
   z-index: 60;                     /* above canvas, below modal dialogs */
   pointer-events: none;            /* canvas drags through gaps; children opt back in */
+  width: 800px;
   max-width: calc(100vw - 480px);  /* leave room for sidebars */
 
   /* HandlebarsApplicationMixin strips the template's outer <section>, so these
@@ -69,6 +70,8 @@
   align-items: center;
   gap: 4px;
   overflow: visible;  /* allow declaration-status popover to escape vertically */
+  flex: 1 1 0;        /* grow to fill strip-row so child cards share the full width */
+  min-width: 0;
 }
 
 .osr-phase-overlay__card {
@@ -83,7 +86,8 @@
   white-space: nowrap;
   transition: opacity 0.15s ease, background 0.15s ease,
               padding 0.15s ease, font-size 0.15s ease;
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 /* Past — already-resolved phases stay visible but go dull grey.
@@ -134,9 +138,26 @@
   filter: grayscale(0.5);
 }
 
+.osr-phase-overlay__card--placeholder {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .osr-phase-overlay__card--empty {
   font-style: italic;
   opacity: 0.7;
+}
+
+.osr-phase-overlay__card--past-summary {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.05);
+  cursor: default;
+}
+
+.osr-phase-overlay__card--past-summary .osr-phase-overlay__icon,
+.osr-phase-overlay__card--past-summary .osr-phase-overlay__label {
+  opacity: 0.55;
+  filter: grayscale(0.7);
 }
 
 .osr-phase-overlay__icon {
@@ -147,6 +168,8 @@
 .osr-phase-overlay__label {
   font-size: 13px;
   line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Text column: phase name stacked above group name */
@@ -155,6 +178,7 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .osr-phase-overlay__group {

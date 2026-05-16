@@ -249,6 +249,81 @@
 .phase-editor {
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+/* Phase type help tooltip — "?" button in upper-left corner */
+.phase-editor__help {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 10;
+}
+
+.phase-editor__help-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: default;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+}
+
+.phase-editor__help-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.phase-editor__help-tip {
+  position: absolute;
+  top: 22px;
+  left: 0;
+  z-index: 100;
+  min-width: 260px;
+  background: rgba(20, 16, 12, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  padding: 10px 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  color: var(--color-text-light-highlight, #f0e6d2);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease, visibility 0s linear 0.12s;
+}
+
+.phase-editor__help:hover .phase-editor__help-tip {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.12s ease, visibility 0s;
+}
+
+.phase-editor__help-list {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+}
+
+.phase-editor__help-list dt {
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
+.phase-editor__help-list dd {
+  margin: 0;
+  opacity: 0.65;
+  line-height: 1.4;
 }
 
 .phase-editor__body {

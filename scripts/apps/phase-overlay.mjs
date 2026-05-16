@@ -96,8 +96,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
         ...step,
         isGroupSeparator: false,
         status,
-        contextGroupName: step.contextGroupId
-          ? (combat?.groups?.get(step.contextGroupId)?.name ?? null)
+        contextGroupName: step.preInitiative ? "???"
+          : step.contextGroupId ? (combat?.groups?.get(step.contextGroupId)?.name ?? null)
           : null,
         hasGroup,
         groupIndex: hasGroup ? groupRank : null,
@@ -110,14 +110,58 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     };
 
+    // Apply visibility filters and bucket into past / current / future
+    const pastSteps = [], futureSteps = [];
+    let currentStep = null, currentIdx = -1;
+    const seenPreInitNodeIds = new Set();
+
     for (let i = 0; i < expansion.length; i++) {
       const step = expansion[i];
       const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
-      // Hide group-scoped steps before initiative is rolled
-      if (step.parentId !== null && visibleOrder.length === 0) continue;
-      // Hide skipped future steps
+      // Group-scoped steps before initiative is rolled:
+      // show one de-duplicated placeholder per child phase labelled "???" instead of hiding them all.
+      if (step.parentId !== null && visibleOrder.length === 0) {
+        if (status === "future" && !seenPreInitNodeIds.has(step.nodeId)) {
+          seenPreInitNodeIds.add(step.nodeId);
+          futureSteps.push({ step: { ...step, contextGroupId: null, preInitiative: true }, i });
+        }
+        continue;
+      }
       if (status === "future" && step.skipped) continue;
-      pushStep(step, i);
+      if      (status === "past")    pastSteps.push({ step, i });
+      else if (status === "current") { currentStep = step; currentIdx = i; }
+      else                           futureSteps.push({ step, i });
+    }
+
+    // Position 1 — past summary (only when something has been resolved)
+    if (pastSteps.length > 0) {
+      items.push({
+        isPastSummary:    true,
+        isGroupSeparator: false,
+        status:           "past",
+        pastPhases: pastSteps.map(({ step }) => ({
+          label:            step.label,
+          icon:             step.icon ?? null,
+          contextGroupName: step.contextGroupId
+            ? (combat?.groups?.get(step.contextGroupId)?.name ?? null)
+            : null
+        }))
+      });
+    }
+
+    // Position 2 — current
+    if (currentStep) pushStep(currentStep, currentIdx);
+
+    // Positions 3–6 — up to 4 upcoming phases
+    for (const { step, i } of futureSteps.slice(0, 4)) pushStep(step, i);
+
+    // Pad to 6 fixed slots so the overlay stays a constant width.
+    // Only when real phases are visible — preserves the "No Combat" fallback when expansion is empty.
+    const hasRealItems = pastSteps.length > 0 || currentStep !== null || futureSteps.length > 0;
+    if (hasRealItems) {
+      while (items.length < 6) {
+        items.push({ isPlaceholder: true });
+      }
     }
 
     return items;

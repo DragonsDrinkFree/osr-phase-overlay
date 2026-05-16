@@ -34,6 +34,8 @@
   "OSRPHASE.Overlay.DeclarationsHeader": "Declarations",
   "OSRPHASE.Overlay.InitiativeHeader": "Initiative Order",
   "OSRPHASE.Overlay.GMCombatants": "GM",
+  "OSRPHASE.Overlay.PastPhases":       "Previous",
+  "OSRPHASE.Overlay.PastPhasesHeader": "Completed Phases",
 
   "OSRPHASE.GMDeclaration.Title":   "NPC Declarations",
   "OSRPHASE.GMDeclaration.Confirm": "Confirm Declarations",
@@ -143,6 +145,12 @@
   "OSRPHASE.PhaseEditor.SectionTypeLabel":        "Section Type",
   "OSRPHASE.PhaseEditor.SectionRepeatPerGroup":   "Per Initiative Group",
   "OSRPHASE.PhaseEditor.SectionRepeatStaggered":  "Staggered",
+  "OSRPHASE.PhaseEditor.HelpDeclaration":         "Prompts users for Action declarations as defined by the declarations section.",
+  "OSRPHASE.PhaseEditor.HelpInitiative":          "Rolls initiative for the round.",
+  "OSRPHASE.PhaseEditor.HelpBasic":               "A standard phase to handle any normal actions.",
+  "OSRPHASE.PhaseEditor.HelpSituational":         "A phase that only occurs when certain actions are declared.",
+  "OSRPHASE.PhaseEditor.HelpSectionPerGroup":     "Each group completes all phases in this section before the next group acts. Groups play through the section in initiative order.",
+  "OSRPHASE.PhaseEditor.HelpSectionStaggered":    "All groups complete each phase before moving to the next. Every group acts in initiative order within each phase.",
   "OSRPHASE.PhaseEditor.ExportLabel":             "Export",
   "OSRPHASE.PhaseEditor.ImportLabel":             "Import",
   "OSRPHASE.PhaseEditor.ImportError":             "Invalid JSON — could not import phase chain."

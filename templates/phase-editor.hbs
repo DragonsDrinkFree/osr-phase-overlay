@@ -1,5 +1,40 @@
 {{!-- Phase editor dialog — Name, Type, Icon, plus type-specific fields. --}}
 <form class="phase-editor">
+
+  {{!-- Help tooltip — phase types reference --}}
+  {{#unless isSection}}
+  <div class="phase-editor__help">
+    <button type="button" class="phase-editor__help-btn" tabindex="-1">?</button>
+    <div class="phase-editor__help-tip">
+      <dl class="phase-editor__help-list">
+        <dt>{{localize 'OSRPHASE.PhaseEditor.TypeDeclaration'}}</dt>
+        <dd>{{localize 'OSRPHASE.PhaseEditor.HelpDeclaration'}}</dd>
+        <dt>{{localize 'OSRPHASE.PhaseEditor.TypeInitiative'}}</dt>
+        <dd>{{localize 'OSRPHASE.PhaseEditor.HelpInitiative'}}</dd>
+        <dt>{{localize 'OSRPHASE.PhaseEditor.TypeBasic'}}</dt>
+        <dd>{{localize 'OSRPHASE.PhaseEditor.HelpBasic'}}</dd>
+        <dt>{{localize 'OSRPHASE.PhaseEditor.TypeSpecial'}}</dt>
+        <dd>{{localize 'OSRPHASE.PhaseEditor.HelpSituational'}}</dd>
+      </dl>
+    </div>
+  </div>
+  {{/unless}}
+
+  {{!-- Help tooltip — section types reference --}}
+  {{#if isSection}}
+  <div class="phase-editor__help">
+    <button type="button" class="phase-editor__help-btn" tabindex="-1">?</button>
+    <div class="phase-editor__help-tip">
+      <dl class="phase-editor__help-list">
+        <dt>{{localize 'OSRPHASE.PhaseEditor.SectionRepeatPerGroup'}}</dt>
+        <dd>{{localize 'OSRPHASE.PhaseEditor.HelpSectionPerGroup'}}</dd>
+        <dt>{{localize 'OSRPHASE.PhaseEditor.SectionRepeatStaggered'}}</dt>
+        <dd>{{localize 'OSRPHASE.PhaseEditor.HelpSectionStaggered'}}</dd>
+      </dl>
+    </div>
+  </div>
+  {{/if}}
+
   <div class="phase-editor__body">
 
     <div class="form-group">

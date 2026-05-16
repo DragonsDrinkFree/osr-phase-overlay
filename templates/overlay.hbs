@@ -26,6 +26,30 @@
     {{#if hasSteps}}
       {{#each steps as |s|}}
 
+      {{#if s.isPlaceholder}}
+      <li class="osr-phase-overlay__card osr-phase-overlay__card--placeholder" aria-hidden="true"></li>
+
+      {{else}}
+      {{#if s.isPastSummary}}
+      {{!-- Past-phases catch-all — hover to see completed phases --}}
+      <li class="osr-phase-overlay__card osr-phase-overlay__card--past-summary">
+        <i class="osr-phase-overlay__icon fa-solid fa-clock-rotate-left"></i>
+        <span class="osr-phase-overlay__label">{{localize 'OSRPHASE.Overlay.PastPhases'}}</span>
+        <aside class="osr-phase-overlay__declarations-status" role="tooltip">
+          <header>{{localize 'OSRPHASE.Overlay.PastPhasesHeader'}}</header>
+          <ul>
+            {{#each s.pastPhases as |p|}}
+            <li>
+              {{#if p.icon}}<i class="{{p.icon}}"></i>{{/if}}
+              <span class="name">{{localize p.label}}</span>
+              {{#if p.contextGroupName}}<span class="osr-phase-overlay__group">{{p.contextGroupName}}</span>{{/if}}
+            </li>
+            {{/each}}
+          </ul>
+        </aside>
+      </li>
+
+      {{else}}
       {{#if s.isGroupSeparator}}
       {{!-- Compressed group pill — past groups or the "next up" group --}}
       <li class="osr-phase-overlay__card osr-phase-overlay__card--separator osr-phase-overlay__card--{{s.status}}"
@@ -90,6 +114,8 @@
         {{/if}}
 
       </li>
+      {{/if}}
+      {{/if}}
       {{/if}}
 
       {{/each}}
