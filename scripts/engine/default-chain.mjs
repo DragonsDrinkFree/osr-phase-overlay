@@ -47,8 +47,7 @@ export const DEFAULT_BX_CHAIN = Object.freeze([
         type: PHASE_TYPES.SPECIAL,
         label: "OSRPHASE.Phase.Magic",
         icon: "fa-solid fa-wand-sparkles",
-        scopedTo: SCOPE.ACTIVE_GROUP,
-        requiresDeclaration: "cast-spell"
+        scopedTo: SCOPE.ACTIVE_GROUP
       },
       {
         id: "melee",

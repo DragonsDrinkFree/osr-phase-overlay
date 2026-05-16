@@ -29,7 +29,7 @@
       <select name="unlocksPhase">
         <option value="">{{localize "OSRPHASE.ConfigMenu.UnlocksNone"}}</option>
         {{#each availablePhases as |p|}}
-        <option value="{{p.id}}"{{#if (eq decl.unlocksPhase p.id)}} selected{{/if}}>{{p.label}}</option>
+        <option value="{{p.id}}"{{#if p.selected}} selected{{/if}}>{{p.label}}</option>
         {{/each}}
       </select>
     </div>

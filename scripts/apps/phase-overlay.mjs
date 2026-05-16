@@ -72,13 +72,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
   /**
    * Build the visible step list for the overlay strip.
    *
-   * Rules:
-   *  - Before initiative is rolled (initiativeOrder empty): show only pre-group steps
-   *    (Declarations, Initiative) so the chain doesn't look overwhelming.
-   *  - During a group's turn: show that group's non-skipped steps + a pill for the
-   *    next group (or post-group steps if this is the last group).
-   *  - Past groups are compressed to a single separator pill.
-   *  - Skipped future steps are hidden entirely.
+   * Shows all steps in expansion order. Group-scoped steps are hidden until
+   * initiative is rolled. Skipped future steps are always hidden.
    */
   #buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations) {
     const items = [];
@@ -115,98 +110,14 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     };
 
-    const pushSeparator = (groupId, rank, status) => {
-      const group = combat?.groups?.get(groupId);
-      items.push({
-        isGroupSeparator: true,
-        groupId,
-        label: group?.name ?? groupId,
-        status,
-        hasGroup: true,
-        groupIndex: rank,
-        groupColor: group?.getFlag(MODULE_ID, FLAGS.GROUP_COLOR) ?? null
-      });
-    };
-
-    // Locate group block boundaries in expansion
-    const firstGroupIdx = expansion.findIndex(s => s.contextGroupId);
-    let lastGroupIdx = -1;
-    for (let i = expansion.length - 1; i >= 0; i--) {
-      if (expansion[i].contextGroupId) { lastGroupIdx = i; break; }
-    }
-
-    // No group steps in chain — show everything (filtering future-skipped)
-    if (firstGroupIdx === -1) {
-      for (let i = 0; i < expansion.length; i++) {
-        const step = expansion[i];
-        const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
-        if (status === "future" && step.skipped) continue;
-        pushStep(step, i);
-      }
-      return items;
-    }
-
-    // A. Pre-group steps (Declarations, Initiative, etc.) — always shown
-    for (let i = 0; i < firstGroupIdx; i++) {
+    for (let i = 0; i < expansion.length; i++) {
       const step = expansion[i];
       const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
+      // Hide group-scoped steps before initiative is rolled
+      if (step.parentId !== null && visibleOrder.length === 0) continue;
+      // Hide skipped future steps
       if (status === "future" && step.skipped) continue;
       pushStep(step, i);
-    }
-
-    // B. Initiative not yet rolled — stop here; don't reveal group phases
-    if (initiativeOrder.length === 0) return items;
-
-    const currentStep = expansion[stepIndex];
-    const currentGroupId = currentStep?.contextGroupId ?? null;
-    const currentParentId = currentStep?.parentId ?? null;
-    const currentGroupRank = currentGroupId ? visibleOrder.indexOf(currentGroupId) : -1;
-    const inPostGroup = stepIndex > lastGroupIdx;
-
-    // C. Past group separators (compress each completed group to a single pill)
-    const pastCount = inPostGroup ? visibleOrder.length : Math.max(0, currentGroupRank);
-    for (let rank = 0; rank < pastCount; rank++) {
-      pushSeparator(visibleOrder[rank], rank, "past");
-    }
-
-    // D. Current group's non-skipped steps — scoped to the current phase GROUP block (parentId)
-    //    so that steps from a second GROUP node sharing the same initiative group aren't shown.
-    if (currentGroupId) {
-      for (let i = 0; i < expansion.length; i++) {
-        const step = expansion[i];
-        if (step.contextGroupId !== currentGroupId) continue;
-        if (step.parentId !== currentParentId) continue;
-        if (step.skipped) continue;
-        pushStep(step, i);
-      }
-
-      // E. Next group separator, or steps following the current phase GROUP block
-      const nextRank = currentGroupRank + 1;
-      if (nextRank < visibleOrder.length) {
-        pushSeparator(visibleOrder[nextRank], nextRank, "future");
-      } else {
-        // Last initiative group in this block — find this block's last step index
-        let lastIdxInCurrentBlock = lastGroupIdx;
-        if (currentParentId) {
-          for (let i = expansion.length - 1; i >= 0; i--) {
-            if (expansion[i].parentId === currentParentId) { lastIdxInCurrentBlock = i; break; }
-          }
-        }
-        for (let i = lastIdxInCurrentBlock + 1; i < expansion.length; i++) {
-          const step = expansion[i];
-          const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
-          if (status === "future" && step.skipped) continue;
-          pushStep(step, i);
-        }
-      }
-    } else if (inPostGroup) {
-      // F. Already past all groups — show post-group steps
-      for (let i = lastGroupIdx + 1; i < expansion.length; i++) {
-        const step = expansion[i];
-        const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
-        if (status === "future" && step.skipped) continue;
-        pushStep(step, i);
-      }
     }
 
     return items;

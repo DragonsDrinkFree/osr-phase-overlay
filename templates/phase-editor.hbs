@@ -7,12 +7,25 @@
       <input type="text" name="label" value="{{phase.label}}">
     </div>
 
+    {{!-- Phase type — only when not editing a section --}}
+    {{#unless isSection}}
     <div class="form-group">
       <label>{{localize 'OSRPHASE.PhaseEditor.TypeLabel'}}</label>
       <select name="type">
         {{#each types as |t|}}<option value="{{t.value}}"{{#if t.selected}} selected{{/if}}>{{t.label}}</option>{{/each}}
       </select>
     </div>
+    {{/unless}}
+
+    {{!-- Section type — only when editing a section --}}
+    {{#if isSection}}
+    <div class="form-group">
+      <label>{{localize 'OSRPHASE.PhaseEditor.SectionTypeLabel'}}</label>
+      <select name="sectionRepeat">
+        {{#each sectionRepeats as |r|}}<option value="{{r.value}}"{{#if r.selected}} selected{{/if}}>{{r.label}}</option>{{/each}}
+      </select>
+    </div>
+    {{/if}}
 
     <div class="form-group">
       <label>{{localize 'OSRPHASE.PhaseEditor.IconLabel'}}</label>
@@ -37,17 +50,6 @@
       <div class="form-group">
         <label>{{localize 'OSRPHASE.PhaseEditor.FormulaLabel'}}</label>
         <input type="text" name="formula" value="{{phase.formula}}" placeholder="1d6">
-      </div>
-    </div>
-
-    {{!-- Special-specific --}}
-    <div data-type-fields="special"{{#unless isSpecial}} hidden{{/unless}}>
-      <div class="form-group">
-        <label>{{localize 'OSRPHASE.PhaseEditor.RequiresDeclarationLabel'}}</label>
-        <select name="requiresDeclaration">
-          <option value="">—</option>
-          {{#each availableActions as |a|}}<option value="{{a.id}}"{{#if a.selected}} selected{{/if}}>{{a.label}}</option>{{/each}}
-        </select>
       </div>
     </div>
 

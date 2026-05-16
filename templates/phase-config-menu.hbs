@@ -6,16 +6,25 @@
     <section class="phase-cfg__section">
       <div class="phase-cfg__section-header">
         <h3 class="phase-cfg__section-title">{{localize 'OSRPHASE.ConfigMenu.PhaseChain'}}</h3>
+        <button type="button" data-action="addPhase" class="phase-cfg__add-btn">
+          <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.PhaseEditor.AddPhase'}}
+        </button>
+        <button type="button" data-action="addSection" class="phase-cfg__add-btn">
+          <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.ConfigMenu.AddSection'}}
+        </button>
       </div>
       <div class="phase-cfg__chain">
         {{#each nodes as |node|}}
 
-        {{#if node.isGroup}}
+        {{#if node.isSection}}
         <div class="phase-cfg__group-block">
           <div class="phase-cfg__group-header">
             <i class="fa-solid fa-users-rectangle"></i>
             <span class="phase-cfg__group-name">{{node.label}}</span>
-            <span class="phase-cfg__type-badge">per-group</span>
+            <span class="phase-cfg__type-badge">{{node.sectionRepeat}}</span>
+            <button type="button" class="phase-cfg__add-btn" data-action="addChildPhase" data-group-id="{{node.id}}">
+              <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.PhaseEditor.AddChildPhase'}}
+            </button>
             <div class="phase-cfg__card-actions">
               <button type="button" class="phase-cfg__move-btn" title="Move up"
                       data-action="movePhaseUp" data-phase-id="{{node.id}}"
@@ -49,9 +58,6 @@
               </div>
             </div>
             {{/each}}
-            <button type="button" class="phase-cfg__add-child-btn" data-action="addChildPhase" data-group-id="{{node.id}}">
-              <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.PhaseEditor.AddChildPhase'}}
-            </button>
           </div>
         </div>
 
@@ -76,10 +82,6 @@
         {{/if}}
 
         {{/each}}
-
-        <button type="button" class="phase-cfg__add-phase-btn" data-action="addPhase">
-          <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.PhaseEditor.AddPhase'}}
-        </button>
       </div>
     </section>
 

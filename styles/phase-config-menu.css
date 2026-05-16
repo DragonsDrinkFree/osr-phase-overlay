@@ -63,7 +63,7 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.phase-cfg__phase-card--special {
+.phase-cfg__phase-card--situational {
   border-left: 3px solid rgba(180, 120, 255, 0.55);
 }
 
@@ -146,24 +146,6 @@
   pointer-events: none;
 }
 
-.phase-cfg__add-phase-btn {
-  width: 100%;
-  margin-top: 2px;
-  padding: 5px;
-  font-size: 12px;
-  opacity: 0.55;
-  border: 1px dashed rgba(255, 255, 255, 0.18);
-  border-radius: 5px;
-  background: transparent;
-  cursor: pointer;
-  color: inherit;
-  text-align: center;
-}
-
-.phase-cfg__add-phase-btn:hover {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.04);
-}
 
 /* GROUP block: spans full width, children in a column inside */
 .phase-cfg__group-block {
@@ -198,24 +180,6 @@
   padding: 6px 8px;
 }
 
-.phase-cfg__add-child-btn {
-  width: 100%;
-  margin-top: 2px;
-  padding: 4px;
-  font-size: 11px;
-  opacity: 0.5;
-  border: 1px dashed rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
-  background: transparent;
-  cursor: pointer;
-  color: inherit;
-  text-align: center;
-}
-
-.phase-cfg__add-child-btn:hover {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.03);
-}
 
 /* -------------------------------------------- */
 /*  Icon picker button                          */
@@ -471,6 +435,7 @@
   border-radius: 4px;
   cursor: pointer;
   color: inherit;
+  text-transform: none;
 }
 
 .phase-cfg__add-btn:hover {

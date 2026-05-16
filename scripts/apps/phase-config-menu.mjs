@@ -107,7 +107,9 @@ class DeclarationEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) 
         ...this.#declaration,
         label: game.i18n.localize(this.#declaration.label)
       },
-      availablePhases: this.#availablePhases,
+      availablePhases: this.#availablePhases.map(p => ({
+        ...p, selected: p.id === this.#declaration.unlocksPhase
+      })),
       iconOptions: ICON_OPTIONS
     };
   }
@@ -186,29 +188,36 @@ class PhaseEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** @override */
   async _prepareContext(_options) {
-    const typeList = [
+    const isSection = this.#phase.type === PHASE_TYPES.GROUP;
+
+    // Phase types — only shown when NOT editing a section
+    const typeList = isSection ? [] : [
       { value: PHASE_TYPES.BASIC,       label: game.i18n.localize("OSRPHASE.PhaseEditor.TypeBasic") },
       { value: PHASE_TYPES.SPECIAL,     label: game.i18n.localize("OSRPHASE.PhaseEditor.TypeSpecial") },
       { value: PHASE_TYPES.DECLARATION, label: game.i18n.localize("OSRPHASE.PhaseEditor.TypeDeclaration") },
       { value: PHASE_TYPES.INITIATIVE,  label: game.i18n.localize("OSRPHASE.PhaseEditor.TypeInitiative") },
-      ...( this.#isChild ? [] : [{ value: PHASE_TYPES.GROUP, label: game.i18n.localize("OSRPHASE.PhaseEditor.TypePerGroup") }] )
     ];
     const types = typeList.map(t => ({ ...t, selected: t.value === this.#phase.type }));
 
-    const availableActions = this.#availableActions.map(a => ({
-      ...a, selected: a.id === (this.#phase.requiresDeclaration ?? null)
+    // Section repeat options — only shown when editing a section
+    const sectionRepeatList = isSection ? [
+      { value: "per-initiative-group", label: game.i18n.localize("OSRPHASE.PhaseEditor.SectionRepeatPerGroup") },
+      { value: "staggered",            label: game.i18n.localize("OSRPHASE.PhaseEditor.SectionRepeatStaggered") },
+    ] : [];
+    const sectionRepeats = sectionRepeatList.map(r => ({
+      ...r, selected: r.value === (this.#phase.repeat ?? "per-initiative-group")
     }));
 
     const iterOrder = this.#phase.iterationOrder ?? "initiative-desc";
 
     return {
       phase: { ...this.#phase, label: game.i18n.localize(this.#phase.label) },
+      isSection,
       types,
-      availableActions,
+      sectionRepeats,
       iconOptions: ICON_OPTIONS,
       isInitiative:     this.#phase.type === PHASE_TYPES.INITIATIVE,
-      isSpecial:        this.#phase.type === PHASE_TYPES.SPECIAL,
-      isGroup:          this.#phase.type === PHASE_TYPES.GROUP,
+      isGroup:          isSection,   // kept for [data-type-fields="group"] in the template
       iterDescSelected: iterOrder === "initiative-desc",
       iterAscSelected:  iterOrder === "initiative-asc"
     };
@@ -242,24 +251,22 @@ class PhaseEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onSave(_event, _target) {
-    const el   = this.element;
+    const el    = this.element;
     const label = el.querySelector('[name="label"]')?.value?.trim() || this.#phase.label;
-    const type  = el.querySelector('[name="type"]')?.value ?? this.#phase.type;
     const icon  = el.querySelector('input[data-icon-input]')?.value ?? this.#phase.icon ?? "";
-    const formula = el.querySelector('[name="formula"]')?.value?.trim() || "1d6";
-    const requiresDeclaration = el.querySelector('[name="requiresDeclaration"]')?.value || null;
-    const iterationOrder = el.querySelector('[name="iterationOrder"]')?.value || "initiative-desc";
+    const isSection = this.#phase.type === PHASE_TYPES.GROUP;
 
-    const saved = { ...this.#phase, label, type, icon };
-    if ( type === PHASE_TYPES.INITIATIVE ) saved.formula = formula;
-    if ( type === PHASE_TYPES.SPECIAL )    saved.requiresDeclaration = requiresDeclaration;
-    if ( type === PHASE_TYPES.GROUP ) {
-      saved.repeat         = "per-initiative-group";
-      saved.iterationOrder = iterationOrder;
-      saved.children       = this.#phase.children ?? [];
+    if ( isSection ) {
+      const sectionRepeat  = el.querySelector('[name="sectionRepeat"]')?.value ?? "per-initiative-group";
+      const iterationOrder = el.querySelector('[name="iterationOrder"]')?.value ?? "initiative-desc";
+      this.#onSaved({ ...this.#phase, label, icon, repeat: sectionRepeat, iterationOrder, children: this.#phase.children ?? [] });
+    } else {
+      const type  = el.querySelector('[name="type"]')?.value ?? this.#phase.type;
+      const formula = el.querySelector('[name="formula"]')?.value?.trim() || "1d6";
+      const saved = { ...this.#phase, label, type, icon };
+      if ( type === PHASE_TYPES.INITIATIVE ) saved.formula = formula;
+      this.#onSaved(saved);
     }
-
-    this.#onSaved(saved);
     await this.close();
   }
 }
@@ -286,6 +293,7 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       addDeclaration:    PhaseConfigMenu.#onAddDeclaration,
       editDeclaration:   PhaseConfigMenu.#onEditDeclaration,
       removeDeclaration: PhaseConfigMenu.#onRemoveDeclaration,
+      addSection:        PhaseConfigMenu.#onAddSection,
       addPhase:          PhaseConfigMenu.#onAddPhase,
       addChildPhase:     PhaseConfigMenu.#onAddChildPhase,
       editPhase:         PhaseConfigMenu.#onEditPhase,
@@ -331,7 +339,8 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
         isLast:  idx === draft.length - 1
       };
       if ( node.type === PHASE_TYPES.GROUP ) {
-        base.isGroup  = true;
+        base.isSection    = true;
+        base.sectionRepeat = node.repeat === "staggered" ? "staggered" : "per-group";
         base.children = (node.children ?? []).map((c, cidx) => ({
           id:      c.id,
           type:    c.type,
@@ -346,7 +355,7 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
     });
 
     const availablePhases = nodes.flatMap(n =>
-      n.isGroup ? (n.children ?? []) : (n.type !== PHASE_TYPES.DECLARATION ? [n] : [])
+      n.isSection ? (n.children ?? []) : (n.type !== PHASE_TYPES.DECLARATION ? [n] : [])
     );
 
     const declarations = (declNode?.actions ?? []).map((a, idx) => ({
@@ -434,6 +443,22 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render();
   }
 
+  static #onAddSection(_event, _target) {
+    const newNode = {
+      id:             `section-${Date.now()}`,
+      type:           PHASE_TYPES.GROUP,
+      repeat:         "per-initiative-group",
+      iterationOrder: "initiative-desc",
+      label:          game.i18n.localize("OSRPHASE.PhaseEditor.NewSectionLabel"),
+      icon:           "fa-solid fa-users-rectangle",
+      children:       []
+    };
+    new PhaseEditorDialog(newNode, this.#getAvailableActions(), false, saved => {
+      this.#draft.push(saved);
+      this.render();
+    }).render(true);
+  }
+
   static #onAddPhase(_event, _target) {
     const newNode = {
       id:    `phase-${Date.now()}`,
@@ -484,8 +509,8 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
     const node = found.list[found.idx];
     if ( node.type === PHASE_TYPES.GROUP && node.children?.length ) {
       const confirmed = await foundry.applications.api.DialogV2.confirm({
-        window: { title: game.i18n.localize("OSRPHASE.PhaseEditor.RemoveGroupTitle") },
-        content: `<p>${game.i18n.localize("OSRPHASE.PhaseEditor.RemoveGroupConfirm")}</p>`
+        window: { title: game.i18n.localize("OSRPHASE.PhaseEditor.RemoveSectionTitle") },
+        content: `<p>${game.i18n.localize("OSRPHASE.PhaseEditor.RemoveSectionConfirm")}</p>`
       });
       if ( !confirmed ) return;
     }

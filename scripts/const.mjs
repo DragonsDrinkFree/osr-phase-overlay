@@ -19,7 +19,7 @@ export const PHASE_TYPES = Object.freeze({
   DECLARATION: "declaration",
   INITIATIVE: "initiative",
   BASIC: "basic",
-  SPECIAL: "special",
+  SPECIAL: "situational",
   GROUP: "group"
 });
 
