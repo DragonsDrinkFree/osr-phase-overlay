@@ -136,11 +136,7 @@
   "OSRPHASE.PhaseEditor.AddChildPhase":           "Add Phase to Group",
   "OSRPHASE.PhaseEditor.RemoveGroupTitle":        "Remove Group Block",
   "OSRPHASE.PhaseEditor.RemoveGroupConfirm":      "This group block has child phases. Remove it and all its children?",
-  "OSRPHASE.PhaseEditor.ExportTitle":             "Export Phase Chain",
   "OSRPHASE.PhaseEditor.ExportLabel":             "Export",
-  "OSRPHASE.PhaseEditor.ImportTitle":             "Import Phase Chain",
   "OSRPHASE.PhaseEditor.ImportLabel":             "Import",
-  "OSRPHASE.PhaseEditor.ImportHint":              "Paste a phase chain JSON exported from another session.",
-  "OSRPHASE.PhaseEditor.ImportButton":            "Import",
   "OSRPHASE.PhaseEditor.ImportError":             "Invalid JSON — could not import phase chain."
 }

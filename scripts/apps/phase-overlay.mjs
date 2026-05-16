@@ -159,6 +159,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const currentStep = expansion[stepIndex];
     const currentGroupId = currentStep?.contextGroupId ?? null;
+    const currentParentId = currentStep?.parentId ?? null;
     const currentGroupRank = currentGroupId ? visibleOrder.indexOf(currentGroupId) : -1;
     const inPostGroup = stepIndex > lastGroupIdx;
 
@@ -168,21 +169,30 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       pushSeparator(visibleOrder[rank], rank, "past");
     }
 
-    // D. Current group's non-skipped steps
+    // D. Current group's non-skipped steps — scoped to the current phase GROUP block (parentId)
+    //    so that steps from a second GROUP node sharing the same initiative group aren't shown.
     if (currentGroupId) {
       for (let i = 0; i < expansion.length; i++) {
         const step = expansion[i];
         if (step.contextGroupId !== currentGroupId) continue;
+        if (step.parentId !== currentParentId) continue;
         if (step.skipped) continue;
         pushStep(step, i);
       }
 
-      // E. Next group separator, or post-group steps if this is the last group
+      // E. Next group separator, or steps following the current phase GROUP block
       const nextRank = currentGroupRank + 1;
       if (nextRank < visibleOrder.length) {
         pushSeparator(visibleOrder[nextRank], nextRank, "future");
       } else {
-        for (let i = lastGroupIdx + 1; i < expansion.length; i++) {
+        // Last initiative group in this block — find this block's last step index
+        let lastIdxInCurrentBlock = lastGroupIdx;
+        if (currentParentId) {
+          for (let i = expansion.length - 1; i >= 0; i--) {
+            if (expansion[i].parentId === currentParentId) { lastIdxInCurrentBlock = i; break; }
+          }
+        }
+        for (let i = lastIdxInCurrentBlock + 1; i < expansion.length; i++) {
           const step = expansion[i];
           const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
           if (status === "future" && step.skipped) continue;

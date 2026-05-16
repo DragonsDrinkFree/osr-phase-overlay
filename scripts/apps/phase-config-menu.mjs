@@ -511,35 +511,32 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #onExportChain(_event, _target) {
     const json = JSON.stringify(this.#draft, null, 2);
-    foundry.applications.api.DialogV2.wait({
-      window: { title: game.i18n.localize("OSRPHASE.PhaseEditor.ExportTitle"), icon: "fa-solid fa-file-export" },
-      content: `<textarea style="width:100%;height:280px;font-family:monospace;font-size:11px;resize:vertical;box-sizing:border-box" readonly>${json}</textarea>`,
-      buttons: [{ action: "close", label: game.i18n.localize("Close"), default: true }],
-      rejectClose: false
-    });
+    const blob = new Blob([json], { type: "application/json" });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href     = url;
+    a.download = "phase-chain.json";
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
-  static async #onImportChain(_event, _target) {
-    let imported = null;
-    await foundry.applications.api.DialogV2.wait({
-      window: { title: game.i18n.localize("OSRPHASE.PhaseEditor.ImportTitle"), icon: "fa-solid fa-file-import" },
-      content: `<p style="margin-bottom:8px;font-size:12px">${game.i18n.localize("OSRPHASE.PhaseEditor.ImportHint")}</p>
-        <textarea name="import-json" style="width:100%;height:260px;font-family:monospace;font-size:11px;resize:vertical;box-sizing:border-box"></textarea>`,
-      buttons: [{
-        action:   "import",
-        label:    game.i18n.localize("OSRPHASE.PhaseEditor.ImportButton"),
-        icon:     "fa-solid fa-file-import",
-        default:  true,
-        callback: (_event, button) => {
-          const raw = button.closest(".application")?.querySelector('[name="import-json"]')?.value?.trim();
-          try { imported = JSON.parse(raw); }
-          catch { ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError")); }
-        }
-      }],
-      rejectClose: false
+  static #onImportChain(_event, _target) {
+    const input  = document.createElement("input");
+    input.type   = "file";
+    input.accept = ".json,application/json";
+    input.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      if ( !file ) return;
+      let imported;
+      try { imported = JSON.parse(await file.text()); }
+      catch { ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError")); return; }
+      if ( !Array.isArray(imported) ) {
+        ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError"));
+        return;
+      }
+      this.#draft = imported;
+      this.render();
     });
-    if ( !Array.isArray(imported) ) return;
-    this.#draft = imported;
-    this.render();
+    input.click();
   }
 }
