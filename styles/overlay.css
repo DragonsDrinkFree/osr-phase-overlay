@@ -190,6 +190,11 @@
   align-self: flex-start;
 }
 
+.osr-phase-overlay__group--global {
+  opacity: 0.35;
+  background: transparent;
+}
+
 .osr-phase-overlay__skipped-note {
   font-size: 10px;
   opacity: 0.7;

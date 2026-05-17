@@ -72,9 +72,7 @@
 
         <span class="osr-phase-overlay__card-text">
           <span class="osr-phase-overlay__label">{{localize s.label}}</span>
-          {{#if s.contextGroupName}}
-          <span class="osr-phase-overlay__group">{{s.contextGroupName}}</span>
-          {{/if}}
+          <span class="osr-phase-overlay__group{{#unless s.contextGroupName}} osr-phase-overlay__group--global{{/unless}}">{{#if s.contextGroupName}}{{s.contextGroupName}}{{else}}{{localize 'OSRPHASE.Overlay.GlobalPhase'}}{{/if}}</span>
           {{#if s.skipped}}
           <span class="osr-phase-overlay__skipped-note">{{localize 'OSRPHASE.Overlay.Skipped'}}</span>
           {{/if}}

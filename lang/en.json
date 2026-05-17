@@ -36,6 +36,7 @@
   "OSRPHASE.Overlay.GMCombatants": "GM",
   "OSRPHASE.Overlay.PastPhases":       "Previous",
   "OSRPHASE.Overlay.PastPhasesHeader": "Completed Phases",
+  "OSRPHASE.Overlay.GlobalPhase":      "Global",
 
   "OSRPHASE.GMDeclaration.Title":   "NPC Declarations",
   "OSRPHASE.GMDeclaration.Confirm": "Confirm Declarations",
