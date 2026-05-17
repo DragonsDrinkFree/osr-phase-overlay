@@ -1,0 +1,96 @@
+[
+  {
+    "id": "declarations",
+    "type": "declaration",
+    "label": "Declarations",
+    "icon": "fa-solid fa-comment-dots",
+    "actions": [
+      {
+        "id": "cast-spell",
+        "label": "Cast a Spell",
+        "icon": "fa-solid fa-wand-sparkles",
+        "unlocksPhase": "magic",
+        "description": "Declare a spell to cast: Must be specified at declaration<div><br></div>"
+      },
+      {
+        "id": "decl-1778992599957",
+        "label": "Retreat",
+        "icon": "fa-solid fa-person-running",
+        "description": "Run From Combat",
+        "unlocksPhase": "movement"
+      }
+    ]
+  },
+  {
+    "id": "initiative",
+    "type": "initiative",
+    "label": "Initiative",
+    "icon": "fa-solid fa-dice-d6",
+    "formula": "1d6",
+    "perGroup": true,
+    "sortDesc": true,
+    "tieBreaker": "reroll"
+  },
+  {
+    "id": "per-side-actions",
+    "type": "group",
+    "label": "OSRPHASE.Group.SideActions",
+    "repeat": "per-initiative-group",
+    "iterationOrder": "initiative-desc",
+    "children": [
+      {
+        "id": "phase-1779039854611",
+        "type": "basic",
+        "label": "Monster Morale",
+        "icon": "fa-solid fa-comment-dots",
+        "scopedTo": "active-group"
+      },
+      {
+        "id": "movement",
+        "type": "basic",
+        "label": "Movement",
+        "icon": "fa-solid fa-person-running",
+        "scopedTo": "active-group"
+      },
+      {
+        "id": "missile",
+        "type": "basic",
+        "label": "Missile",
+        "icon": "fa-solid fa-bow-arrow",
+        "scopedTo": "active-group"
+      },
+      {
+        "id": "magic",
+        "type": "situational",
+        "label": "Magic",
+        "icon": "fa-solid fa-wand-sparkles",
+        "scopedTo": "active-group",
+        "requiresDeclaration": "cast-spell"
+      },
+      {
+        "id": "melee",
+        "type": "basic",
+        "label": "Melee",
+        "icon": "fa-solid fa-swords",
+        "scopedTo": "active-group"
+      }
+    ]
+  },
+  {
+    "id": "section-1779038817820",
+    "type": "group",
+    "repeat": "per-initiative-group",
+    "iterationOrder": "initiative-desc",
+    "label": "Slow Weapons",
+    "icon": "fa-solid fa-users-rectangle",
+    "children": [
+      {
+        "id": "phase-1779038828317",
+        "type": "basic",
+        "label": "Slow Attack",
+        "icon": "fa-solid fa-swords",
+        "scopedTo": "active-group"
+      }
+    ]
+  }
+]
