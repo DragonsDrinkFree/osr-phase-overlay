@@ -567,18 +567,24 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onLoadPreset(_event, _target) {
-    let index;
+    let browsed;
     try {
-      const res = await fetch(`modules/${MODULE_ID}/presets/index.json`);
-      if ( !res.ok ) throw new Error(res.statusText);
-      index = await res.json();
+      browsed = await FilePicker.browse("data", `modules/${MODULE_ID}/presets/`);
     } catch {
       ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError"));
       return;
     }
-    if ( !index?.length ) return;
 
-    const options = index.map(p => `<option value="${p.id}">${p.label}</option>`).join("");
+    const presets = (browsed.files ?? [])
+      .filter(f => /\.json$/i.test(f))
+      .map(f => {
+        const filename = f.split("/").pop();
+        const id = filename.replace(/\.json$/i, "");
+        return { id, label: id };
+      });
+    if ( !presets.length ) return;
+
+    const options = presets.map(p => `<option value="${p.id}">${p.label}</option>`).join("");
     const content = `<div class="form-group">
       <label>${game.i18n.localize("OSRPHASE.PhaseEditor.PresetsSelect")}</label>
       <select name="preset">${options}</select>
