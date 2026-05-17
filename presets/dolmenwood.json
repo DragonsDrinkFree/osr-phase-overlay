@@ -1,0 +1,100 @@
+[
+  {
+    "id": "declarations",
+    "type": "declaration",
+    "label": "Declarations",
+    "icon": "fa-solid fa-comment-dots",
+    "actions": [
+      {
+        "id": "cast-spell",
+        "label": "Cast a Spell",
+        "icon": "fa-solid fa-wand-sparkles",
+        "unlocksPhase": "magic",
+        "description": "Declare a spell to cast"
+      },
+      {
+        "id": "charge",
+        "label": "CHARGE!",
+        "icon": "fa-solid fa-burst",
+        "unlocksPhase": null,
+        "description": "Charge into battle"
+      },
+      {
+        "id": "decl-1778875116198",
+        "label": "Parry",
+        "icon": "fa-solid fa-comment-dots",
+        "description": "",
+        "unlocksPhase": null
+      },
+      {
+        "id": "decl-1778992599957",
+        "label": "Flee",
+        "icon": "fa-solid fa-comment-dots",
+        "description": "Run From Combat",
+        "unlocksPhase": "movement"
+      }
+    ]
+  },
+  {
+    "id": "initiative",
+    "type": "initiative",
+    "label": "Initiative",
+    "icon": "fa-solid fa-dice-d6",
+    "formula": "1d6",
+    "perGroup": true,
+    "sortDesc": true,
+    "tieBreaker": "reroll"
+  },
+  {
+    "id": "per-side-actions",
+    "type": "group",
+    "label": "OSRPHASE.Group.SideActions",
+    "repeat": "per-initiative-group",
+    "iterationOrder": "initiative-desc",
+    "children": [
+      {
+        "id": "movement",
+        "type": "basic",
+        "label": "Movement",
+        "icon": "fa-solid fa-person-running",
+        "scopedTo": "active-group"
+      },
+      {
+        "id": "missile",
+        "type": "basic",
+        "label": "Missile",
+        "icon": "fa-solid fa-bow-arrow",
+        "scopedTo": "active-group"
+      },
+      {
+        "id": "magic",
+        "type": "situational",
+        "label": "Magic",
+        "icon": "fa-solid fa-wand-sparkles",
+        "scopedTo": "active-group",
+        "requiresDeclaration": "cast-spell"
+      },
+      {
+        "id": "melee",
+        "type": "basic",
+        "label": "Melee",
+        "icon": "fa-solid fa-swords",
+        "scopedTo": "active-group"
+      },
+      {
+        "id": "phase-1778992565484",
+        "type": "basic",
+        "label": "Second Melee",
+        "icon": "fa-solid fa-shield-halved",
+        "scopedTo": "active-group"
+      }
+    ]
+  },
+  {
+    "id": "morale",
+    "type": "basic",
+    "label": "Morale",
+    "icon": "fa-solid fa-flag",
+    "scopedTo": "all"
+  }
+]

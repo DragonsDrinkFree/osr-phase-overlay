@@ -301,7 +301,8 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       movePhaseUp:       PhaseConfigMenu.#onMovePhaseUp,
       movePhaseDown:     PhaseConfigMenu.#onMovePhaseDown,
       exportChain:       PhaseConfigMenu.#onExportChain,
-      importChain:       PhaseConfigMenu.#onImportChain
+      importChain:       PhaseConfigMenu.#onImportChain,
+      loadPreset:        PhaseConfigMenu.#onLoadPreset
     }
   };
 
@@ -563,5 +564,50 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       this.render();
     });
     input.click();
+  }
+
+  static async #onLoadPreset(_event, _target) {
+    let index;
+    try {
+      const res = await fetch(`modules/${MODULE_ID}/presets/index.json`);
+      if ( !res.ok ) throw new Error(res.statusText);
+      index = await res.json();
+    } catch {
+      ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError"));
+      return;
+    }
+    if ( !index?.length ) return;
+
+    const options = index.map(p => `<option value="${p.id}">${p.label}</option>`).join("");
+    const content = `<div class="form-group">
+      <label>${game.i18n.localize("OSRPHASE.PhaseEditor.PresetsSelect")}</label>
+      <select name="preset">${options}</select>
+    </div>`;
+
+    const chosen = await foundry.applications.api.DialogV2.prompt({
+      window: { title: game.i18n.localize("OSRPHASE.PhaseEditor.PresetsTitle") },
+      content,
+      ok: {
+        label: game.i18n.localize("OSRPHASE.PhaseEditor.PresetsLoad"),
+        callback: (_e, btn) => btn.form.elements.preset.value
+      }
+    });
+    if ( !chosen ) return;
+
+    let data;
+    try {
+      const res = await fetch(`modules/${MODULE_ID}/presets/${chosen}.json`);
+      if ( !res.ok ) throw new Error(res.statusText);
+      data = await res.json();
+    } catch {
+      ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError"));
+      return;
+    }
+    if ( !Array.isArray(data) ) {
+      ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError"));
+      return;
+    }
+    this.#draft = data;
+    this.render();
   }
 }

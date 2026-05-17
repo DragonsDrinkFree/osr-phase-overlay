@@ -151,6 +151,15 @@ function registerSettings() {
     default: true
   });
 
+  Hooks.on("renderSettingsConfig", (_app, html) => {
+    const modeSelect  = html.querySelector(`select[name="${MODULE_ID}.${SETTINGS.INITIATIVE_MODE}"]`);
+    const autoRollRow = html.querySelector(`[data-setting-id="${MODULE_ID}.${SETTINGS.GM_AUTO_ROLL}"]`);
+    if (!modeSelect || !autoRollRow) return;
+    const sync = () => { autoRollRow.hidden = modeSelect.value !== "random-pool"; };
+    sync();
+    modeSelect.addEventListener("change", sync);
+  });
+
   game.settings.registerMenu(MODULE_ID, SETTINGS.DEFAULT_GROUPS_MENU, {
     name:       "OSRPHASE.Settings.DefaultGroupsMenu.Name",
     label:      "OSRPHASE.Settings.DefaultGroupsMenu.Label",

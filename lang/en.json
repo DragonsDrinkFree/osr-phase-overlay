@@ -153,5 +153,9 @@
   "OSRPHASE.PhaseEditor.HelpSectionStaggered":    "All groups complete each phase before moving to the next. Every group acts in initiative order within each phase.",
   "OSRPHASE.PhaseEditor.ExportLabel":             "Export",
   "OSRPHASE.PhaseEditor.ImportLabel":             "Import",
-  "OSRPHASE.PhaseEditor.ImportError":             "Invalid JSON — could not import phase chain."
+  "OSRPHASE.PhaseEditor.ImportError":             "Invalid JSON — could not import phase chain.",
+  "OSRPHASE.PhaseEditor.PresetsLabel":            "Presets",
+  "OSRPHASE.PhaseEditor.PresetsTitle":            "Load Preset",
+  "OSRPHASE.PhaseEditor.PresetsSelect":           "Preset",
+  "OSRPHASE.PhaseEditor.PresetsLoad":             "Load"
 }
