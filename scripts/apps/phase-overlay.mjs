@@ -18,7 +18,6 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     actions: {
       advance:              PhaseOverlay.#onAdvance,
       back:                 PhaseOverlay.#onBack,
-      declare:              PhaseOverlay.#onDeclare,
       prevRound:            PhaseOverlay.#onPrevRound,
       nextRound:            PhaseOverlay.#onNextRound,
       toggleDeclarations:   PhaseOverlay.#onToggleDeclarations,
@@ -259,10 +258,6 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onBack(_event, _target) {
     await phaseEngine.back();
-  }
-
-  static async #onDeclare(_event, _target) {
-    ui.notifications?.info(`${MODULE_ID}: Declaration UI is not implemented yet. Use the console to call game.osrPhaseOverlay.engine.recordDeclaration(combatantId, actionId).`);
   }
 
   static async #onPrevRound(_event, _target) {

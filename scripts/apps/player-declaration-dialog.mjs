@@ -199,10 +199,6 @@ export class PlayerDeclarationDialog extends HandlebarsApplicationMixin(Applicat
   }
 }
 
-// -------------------------------------------- //
-//  Utility (mirrors declarations-flow version)  //
-// -------------------------------------------- //
-
 function descToHtml(html) {
   if ( !html ) return "";
   const tmp = document.createElement("div");

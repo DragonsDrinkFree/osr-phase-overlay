@@ -64,6 +64,25 @@ function closePickers(mountedPickers) {
   for ( const p of mountedPickers ) p.classList.remove("is-open");
 }
 
+class IconPickerLifecycle {
+  #abort = null;
+  #mounted = [];
+
+  reset(element) {
+    this.cleanup();
+    this.#abort = new AbortController();
+    wireIconPickers(element, this.#mounted, this.#abort.signal);
+    return this.#abort.signal;
+  }
+
+  cleanup() {
+    this.#abort?.abort();
+    this.#abort = null;
+    for ( const p of this.#mounted ) p.remove();
+    this.#mounted = [];
+  }
+}
+
 /* --------------------------------------------------- */
 /*  Declaration Editor Dialog                          */
 /* --------------------------------------------------- */
@@ -90,8 +109,7 @@ class DeclarationEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) 
   #declaration;
   #availablePhases;
   #onSaved;
-  #pickerAbort = null;
-  #mountedPickers = [];
+  #picker = new IconPickerLifecycle();
 
   constructor(declaration, availablePhases, onSaved) {
     super({});
@@ -117,19 +135,12 @@ class DeclarationEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) 
   /** @override */
   _onRender(context, options) {
     super._onRender?.(context, options);
-    this.#pickerAbort?.abort();
-    this.#pickerAbort = new AbortController();
-    for ( const p of this.#mountedPickers ) p.remove();
-    this.#mountedPickers = [];
-    wireIconPickers(this.element, this.#mountedPickers, this.#pickerAbort.signal);
+    this.#picker.reset(this.element);
   }
 
   /** @override */
   _onClose(options) {
-    this.#pickerAbort?.abort();
-    this.#pickerAbort = null;
-    for ( const p of this.#mountedPickers ) p.remove();
-    this.#mountedPickers = [];
+    this.#picker.cleanup();
     super._onClose?.(options);
   }
 
@@ -172,18 +183,13 @@ class PhaseEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   #phase;
-  #availableActions;
-  #isChild;
   #onSaved;
-  #pickerAbort = null;
-  #mountedPickers = [];
+  #picker = new IconPickerLifecycle();
 
-  constructor(phase, availableActions, isChild, onSaved) {
+  constructor(phase, onSaved) {
     super({});
-    this.#phase           = foundry.utils.deepClone(phase);
-    this.#availableActions = availableActions;
-    this.#isChild         = isChild;
-    this.#onSaved         = onSaved;
+    this.#phase   = foundry.utils.deepClone(phase);
+    this.#onSaved = onSaved;
   }
 
   /** @override */
@@ -226,11 +232,7 @@ class PhaseEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /** @override */
   _onRender(context, options) {
     super._onRender?.(context, options);
-    this.#pickerAbort?.abort();
-    this.#pickerAbort = new AbortController();
-    for ( const p of this.#mountedPickers ) p.remove();
-    this.#mountedPickers = [];
-    wireIconPickers(this.element, this.#mountedPickers, this.#pickerAbort.signal);
+    const signal = this.#picker.reset(this.element);
 
     const typeSelect = this.element.querySelector('[name="type"]');
     typeSelect?.addEventListener("change", () => {
@@ -238,15 +240,12 @@ class PhaseEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       for ( const s of this.element.querySelectorAll("[data-type-fields]") ) {
         s.hidden = s.dataset.typeFields !== type;
       }
-    }, { signal: this.#pickerAbort.signal });
+    }, { signal });
   }
 
   /** @override */
   _onClose(options) {
-    this.#pickerAbort?.abort();
-    this.#pickerAbort = null;
-    for ( const p of this.#mountedPickers ) p.remove();
-    this.#mountedPickers = [];
+    this.#picker.cleanup();
     super._onClose?.(options);
   }
 
@@ -326,10 +325,6 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
   #buildContext(draft) {
     const declNode = draft.find(n => n.type === PHASE_TYPES.DECLARATION);
 
-    const availableActions = (declNode?.actions ?? []).map(a => ({
-      id: a.id, label: game.i18n.localize(a.label)
-    }));
-
     const nodes = draft.map((node, idx) => {
       const base = {
         id:      node.id,
@@ -369,7 +364,7 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
         : null
     }));
 
-    return { nodes, declarations, availablePhases, availableActions, iconOptions: ICON_OPTIONS };
+    return { nodes, declarations, availablePhases, iconOptions: ICON_OPTIONS };
   }
 
   #findNode(id) {
@@ -380,11 +375,6 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       if ( cidx >= 0 ) return { list: node.children, idx: cidx };
     }
     return null;
-  }
-
-  #getAvailableActions() {
-    const declNode = this.#draft?.find(n => n.type === PHASE_TYPES.DECLARATION);
-    return (declNode?.actions ?? []).map(a => ({ id: a.id, label: game.i18n.localize(a.label) }));
   }
 
   /* --------------------------------------------------- */
@@ -454,7 +444,7 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       icon:           "fa-solid fa-users-rectangle",
       children:       []
     };
-    new PhaseEditorDialog(newNode, this.#getAvailableActions(), false, saved => {
+    new PhaseEditorDialog(newNode, saved => {
       this.#draft.push(saved);
       this.render();
     }).render(true);
@@ -467,7 +457,7 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       label: game.i18n.localize("OSRPHASE.PhaseEditor.NewPhaseLabel"),
       icon:  "fa-solid fa-flag"
     };
-    new PhaseEditorDialog(newNode, this.#getAvailableActions(), false, saved => {
+    new PhaseEditorDialog(newNode, saved => {
       this.#draft.push(saved);
       this.render();
     }).render(true);
@@ -484,7 +474,7 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       icon:     "fa-solid fa-flag",
       scopedTo: "active-group"
     };
-    new PhaseEditorDialog(newNode, this.#getAvailableActions(), true, saved => {
+    new PhaseEditorDialog(newNode, saved => {
       group.children ??= [];
       group.children.push(saved);
       this.render();
@@ -495,9 +485,8 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
     const id    = target.dataset.phaseId;
     const found = this.#findNode(id);
     if ( !found ) return;
-    const node    = found.list[found.idx];
-    const isChild = found.list !== this.#draft;
-    new PhaseEditorDialog(node, this.#getAvailableActions(), isChild, saved => {
+    const node = found.list[found.idx];
+    new PhaseEditorDialog(node, saved => {
       Object.assign(node, saved);
       this.render();
     }).render(true);
@@ -546,6 +535,17 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
     URL.revokeObjectURL(url);
   }
 
+  #notifyImportError() {
+    ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError"));
+  }
+
+  #applyImportedChain(parsed) {
+    if ( !Array.isArray(parsed) ) { this.#notifyImportError(); return false; }
+    this.#draft = parsed;
+    this.render();
+    return true;
+  }
+
   static #onImportChain(_event, _target) {
     const input  = document.createElement("input");
     input.type   = "file";
@@ -553,15 +553,10 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
     input.addEventListener("change", async () => {
       const file = input.files?.[0];
       if ( !file ) return;
-      let imported;
-      try { imported = JSON.parse(await file.text()); }
-      catch { ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError")); return; }
-      if ( !Array.isArray(imported) ) {
-        ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError"));
-        return;
-      }
-      this.#draft = imported;
-      this.render();
+      let parsed;
+      try { parsed = JSON.parse(await file.text()); }
+      catch { this.#notifyImportError(); return; }
+      this.#applyImportedChain(parsed);
     });
     input.click();
   }
@@ -571,7 +566,7 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
     try {
       browsed = await FilePicker.browse("data", `modules/${MODULE_ID}/presets/`);
     } catch {
-      ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError"));
+      this.#notifyImportError();
       return;
     }
 
@@ -606,14 +601,9 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       if ( !res.ok ) throw new Error(res.statusText);
       data = await res.json();
     } catch {
-      ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError"));
+      this.#notifyImportError();
       return;
     }
-    if ( !Array.isArray(data) ) {
-      ui.notifications?.error(game.i18n.localize("OSRPHASE.PhaseEditor.ImportError"));
-      return;
-    }
-    this.#draft = data;
-    this.render();
+    this.#applyImportedChain(data);
   }
 }

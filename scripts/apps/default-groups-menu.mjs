@@ -143,7 +143,7 @@ export class DefaultGroupsMenu extends HandlebarsApplicationMixin(ApplicationV2)
   static async _onSave() {
     this.#snapshotForm();
     await game.settings.set(MODULE_ID, SETTINGS.DEFAULT_GROUPS, this.#draft);
-    ui.notifications.info(game.i18n.localize("OSRPHASE.DefaultGroups.Saved"));
+    ui.notifications?.info(game.i18n.localize("OSRPHASE.DefaultGroups.Saved"));
     this.close();
   }
 
