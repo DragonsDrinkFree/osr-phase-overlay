@@ -52,9 +52,11 @@ function maybeOpenDialogs() {
   const myCombatants = combat.combatants.filter(c => isOwnedByMe(c));
   if ( myCombatants.length === 0 ) return;
 
-  if ( playerDialog?.rendered ) {
+  if ( playerDialog ) {
     // Refresh existing dialog — updates checkboxes and re-highlights active declaration.
-    playerDialog.render();
+    // Use a bare truthy check (not `?.rendered`) so we don't double-create while a
+    // prior render(true) is still in flight from a rapid-fire STATE_CHANGED burst.
+    if ( playerDialog.rendered ) playerDialog.render();
     return;
   }
 
@@ -68,8 +70,11 @@ function maybeManageGMDialog(combat, inDeclaration) {
     gmDialog = null;
     return;
   }
-  // If the dialog is already open (auto or manual), leave it alone until the phase ends.
-  if ( gmDialog?.rendered ) return;
+  // Bare existence check (not `?.rendered`) — startCombat fires two STATE_CHANGED bursts
+  // in quick succession (initial-state write + rebuildExpansion write), and a second
+  // GMDeclarationDialog with the same singleton id would yank the first's element from
+  // the DOM mid-render, crashing _updatePosition on null offsetWidth.
+  if ( gmDialog ) return;
   const declarations = phaseEngine.state?.declarations ?? {};
   const npcs = [...(combat?.combatants ?? [])].filter(c => !c.actor?.hasPlayerOwner);
   if ( npcs.length === 0 ) return;

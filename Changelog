@@ -1,0 +1,8 @@
+# v0.5.0
+minimal viable functionality reached. Tracking changes from here.
+
+## Major
+
+## Minor
+- Resolved duplication error that occurs in declaration phase.
+- Tooltip updates for Pan to token and toggle defeated.

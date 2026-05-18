@@ -79,6 +79,8 @@
   "OSRPHASE.Tracker.AssignGroup": "Assign to Group",
   "OSRPHASE.Tracker.PendingDeclaration": "Awaiting declaration",
   "OSRPHASE.Tracker.InitiativeRoll": "{name} rolls initiative",
+  "OSRPHASE.Tracker.PanToToken": "Pan to Token",
+  "OSRPHASE.Tracker.ToggleDefeated": "Toggle Defeated",
 
   "OSRPHASE.Disposition.Friendly": "Friendly",
   "OSRPHASE.Disposition.Neutral": "Neutral",
