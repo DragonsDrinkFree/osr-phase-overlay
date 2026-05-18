@@ -118,29 +118,31 @@
 
       {{/each}}
     {{else}}
-    {{#if hasCombat}}{{#unless combatStarted}}{{#if isGM}}
-    <li class="osr-phase-overlay__card osr-phase-overlay__card--start-combat"
-        data-action="startCombat">
-      <i class="osr-phase-overlay__icon fa-solid fa-sword"></i>
-      <span class="osr-phase-overlay__label">{{localize 'OSRPHASE.Overlay.StartCombat'}}</span>
-    </li>
-    {{else}}
     <li class="osr-phase-overlay__card osr-phase-overlay__card--empty">
       <span class="osr-phase-overlay__label">{{localize 'OSRPHASE.Overlay.NoCombat'}}</span>
     </li>
-    {{/if}}{{/unless}}{{else}}
-    <li class="osr-phase-overlay__card osr-phase-overlay__card--empty">
-      <span class="osr-phase-overlay__label">{{localize 'OSRPHASE.Overlay.NoCombat'}}</span>
-    </li>
-    {{/if}}
     {{/if}}
 
   </ol>
 
   </div>{{!-- /.osr-phase-overlay__strip-row --}}
 
-  {{#if isGM}}{{#if combatStarted}}
+  {{#if isGM}}{{#if hasCombat}}
   <div class="osr-phase-overlay__controls">
+
+    {{#unless combatStarted}}
+    {{!-- Pre-combat — large Start + End buttons --}}
+    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--start"
+            data-action="startCombat">
+      <i class="fa-solid fa-play"></i> {{localize 'COMBAT.Begin'}}
+    </button>
+    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--end"
+            data-action="endCombat">
+      <i class="fa-solid fa-stop"></i> {{localize 'COMBAT.End'}}
+    </button>
+
+    {{else}}
+    {{!-- Active combat — arrows around a round counter, End Combat pushed to right --}}
     <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--prev-round"
             data-action="prevRound" data-tooltip="{{localize 'OSRPHASE.Overlay.PrevRound'}}"
             {{#unless canPrevRound}}disabled{{/unless}}>
@@ -151,6 +153,9 @@
             {{#unless canGoBack}}disabled{{/unless}}>
       <i class="fa-solid fa-chevron-left"></i>
     </button>
+
+    <span class="osr-phase-overlay__round">{{localize 'OSRPHASE.Overlay.Round'}} {{round}}</span>
+
     <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--advance"
             data-action="advance" data-tooltip="{{localize 'OSRPHASE.Overlay.Advance'}}"
             {{#unless canAdvance}}disabled{{/unless}}>
@@ -161,6 +166,13 @@
             {{#unless canNextRound}}disabled{{/unless}}>
       <i class="fa-solid fa-chevrons-right"></i>
     </button>
+
+    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--end-icon"
+            data-action="endCombat" data-tooltip="{{localize 'COMBAT.End'}}">
+      <i class="fa-solid fa-stop"></i>
+    </button>
+    {{/unless}}
+
   </div>
   {{/if}}{{/if}}
 

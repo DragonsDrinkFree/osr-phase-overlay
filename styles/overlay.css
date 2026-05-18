@@ -265,6 +265,7 @@
 /* -------------------------------------------- */
 
 .osr-phase-overlay__controls {
+  position: relative;             /* anchor for absolute-positioned end button */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -293,6 +294,61 @@
 .osr-phase-overlay__nav:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+/* Round counter chip — sits between back/advance arrows */
+.osr-phase-overlay__round {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  margin: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-text-light-highlight, #f0e6d2);
+  opacity: 0.85;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pre-combat Start button — green accent */
+.osr-phase-overlay__nav--start {
+  padding: 5px 12px;
+  color: #8fd49a;
+  border-color: rgba(140, 220, 150, 0.4);
+  background: rgba(80, 160, 90, 0.18);
+}
+
+.osr-phase-overlay__nav--start:hover:not(:disabled) {
+  background: rgba(80, 160, 90, 0.3);
+}
+
+/* End Combat — red, dangerous.
+ * --end       = labelled, pre-combat
+ * --end-icon  = icon-only, pushed to the far right during active combat */
+.osr-phase-overlay__nav--end,
+.osr-phase-overlay__nav--end-icon {
+  color: #ff8a8a;
+  border-color: rgba(220, 90, 90, 0.45);
+  background: rgba(180, 50, 50, 0.18);
+}
+
+.osr-phase-overlay__nav--end:hover:not(:disabled),
+.osr-phase-overlay__nav--end-icon:hover:not(:disabled) {
+  background: rgba(200, 60, 60, 0.32);
+}
+
+.osr-phase-overlay__nav--end { padding: 5px 12px; }
+
+/* Lifted out of the flex flow so the centered arrow cluster isn't shifted */
+.osr-phase-overlay__nav--end-icon {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-top: 2px;                /* compensate for the controls' top padding */
 }
 
 /* Hover popover on declaration cards: combatant-by-combatant declaration status.

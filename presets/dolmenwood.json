@@ -80,13 +80,6 @@
         "label": "Melee",
         "icon": "fa-solid fa-swords",
         "scopedTo": "active-group"
-      },
-      {
-        "id": "phase-1778992565484",
-        "type": "basic",
-        "label": "Second Melee",
-        "icon": "fa-solid fa-shield-halved",
-        "scopedTo": "active-group"
       }
     ]
   },

@@ -21,7 +21,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       prevRound:            PhaseOverlay.#onPrevRound,
       nextRound:            PhaseOverlay.#onNextRound,
       toggleDeclarations:   PhaseOverlay.#onToggleDeclarations,
-      startCombat:          PhaseOverlay.#onStartCombat
+      startCombat:          PhaseOverlay.#onStartCombat,
+      endCombat:            PhaseOverlay.#onEndCombat
     }
   };
 
@@ -63,6 +64,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       canAdvance:  expansion.length > 0,
       canPrevRound: !!combat && (combat.round ?? 1) > 1,
       canNextRound: !!combat,
+      round:        combat?.round ?? 1,
       combats,
       hasMultipleCombats: combats.length > 1
     };
@@ -276,5 +278,9 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onStartCombat() {
     await phaseEngine.combat?.startCombat();
+  }
+
+  static async #onEndCombat() {
+    await phaseEngine.combat?.endCombat();
   }
 }
