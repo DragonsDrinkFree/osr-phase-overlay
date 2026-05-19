@@ -47,13 +47,6 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const items = this.#buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations);
 
-    const allCombats = game.combats?.contents ?? [];
-    const combats = allCombats.map(c => ({
-      id: c.id,
-      name: c.name || game.i18n.localize("OSRPHASE.Overlay.UnnamedCombat"),
-      isCurrent: c === combat
-    }));
-
     return {
       isGM: game.user.isGM,
       hasCombat: !!combat,
@@ -64,9 +57,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       canAdvance:  expansion.length > 0,
       canPrevRound: !!combat && (combat.round ?? 1) > 1,
       canNextRound: !!combat,
-      round:        combat?.round ?? 1,
-      combats,
-      hasMultipleCombats: combats.length > 1
+      round:        combat?.round ?? 1
     };
   }
 
@@ -205,18 +196,6 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#stateChangedHookId = Hooks.on(HOOKS.STATE_CHANGED, () => this.render());
     }
     this.#applyVisibility();
-    this.#wireCombatPicker();
-  }
-
-  #wireCombatPicker() {
-    const picker = this.element?.querySelector(".osr-phase-overlay__combat-picker");
-    if ( !picker ) return;
-    picker.addEventListener("change", async e => {
-      const combat = game.combats.get(e.target.value);
-      if ( !combat ) return;
-      await phaseEngine.switchCombat(combat);
-      ui.combat?.viewCombat?.(combat);
-    });
   }
 
   /** @override */

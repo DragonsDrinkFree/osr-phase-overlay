@@ -119,7 +119,9 @@ export function registerCombatHooks(getOverlay) {
     getOverlay().refresh();
   });
 
-  Hooks.on("createCombat", () => {
+  Hooks.on("createCombat", (combat) => {
+    // Bind the engine to the first available combat so the overlay shows controls.
+    if ( !phaseEngine.combat ) phaseEngine.bind(combat);
     getOverlay().refresh(); // update dropdown when a new combat is added
   });
 

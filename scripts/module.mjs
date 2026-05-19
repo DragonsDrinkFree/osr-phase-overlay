@@ -39,9 +39,13 @@ Hooks.once("ready", async () => {
   game.socket.on(NETWORK.CHANNEL, handleSocket);
 
   const combat = game.combat;
-  if ( combat?.started ) {
-    if ( game.user.isGM ) await phaseEngine.initializeForCombat(combat);
-    else phaseEngine.bind(combat);
+  if ( combat ) {
+    if ( combat.started ) {
+      if ( game.user.isGM ) await phaseEngine.initializeForCombat(combat);
+      else phaseEngine.bind(combat);
+    } else {
+      phaseEngine.bind(combat);
+    }
     overlay?.render(true);
   }
 });

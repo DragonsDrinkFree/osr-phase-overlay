@@ -13,14 +13,6 @@
 
   <div class="osr-phase-overlay__strip-row">
 
-  {{#if hasMultipleCombats}}
-  <select class="osr-phase-overlay__combat-picker" title="{{localize 'OSRPHASE.Overlay.SwitchCombat'}}">
-    {{#each combats as |c|}}
-    <option value="{{c.id}}"{{#if c.isCurrent}} selected{{/if}}>{{c.name}}</option>
-    {{/each}}
-  </select>
-  {{/if}}
-
   <ol class="osr-phase-overlay__strip">
 
     {{#if hasSteps}}
