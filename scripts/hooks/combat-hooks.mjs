@@ -1,6 +1,7 @@
 import { MODULE_ID, HOOKS, SETTINGS, FLAGS } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
 import { DEFAULT_GROUP_DEFINITIONS, matchesCombatant } from "../engine/default-groups.mjs";
+import { clearAllHighlights } from "../canvas/token-highlights.mjs";
 
 async function createDefaultGroups(combat) {
   if ( !combat.combatants.size || combat.groups.size > 0 ) return;
@@ -143,6 +144,7 @@ export function registerCombatHooks(getOverlay) {
   Hooks.on("deleteCombat", async (combat, _options, _userId) => {
     if ( phaseEngine.combat === combat ) {
       await phaseEngine.teardown();
+      clearAllHighlights();
     }
     getOverlay().refresh(); // always refresh — dropdown must remove the deleted entry
   });

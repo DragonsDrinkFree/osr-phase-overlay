@@ -22,7 +22,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       nextRound:            PhaseOverlay.#onNextRound,
       toggleDeclarations:   PhaseOverlay.#onToggleDeclarations,
       startCombat:          PhaseOverlay.#onStartCombat,
-      endCombat:            PhaseOverlay.#onEndCombat
+      endCombat:            PhaseOverlay.#onEndCombat,
+      toggleInterrupt:      PhaseOverlay.#onToggleInterrupt
     }
   };
 
@@ -45,7 +46,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     const declarations = state?.declarations ?? {};
     const initiativeOrder = state?.initiativeOrder ?? [];
 
-    const items = this.#buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations);
+    const chain = phaseEngine.chain;
+    const items = this.#buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations, chain);
 
     return {
       isGM: game.user.isGM,
@@ -67,7 +69,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
    * Shows all steps in expansion order. Group-scoped steps are hidden until
    * initiative is rolled. Skipped future steps are always hidden.
    */
-  #buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations) {
+  #buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations, chain) {
     const items = [];
 
     // Exclude empty groups from display — they appear in the assign dropdown but nowhere else.
@@ -98,7 +100,9 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
           ? this.#computeDeclarationStatus(combat, declarations) : null,
         initiativeResults: step.type === PHASE_TYPES.INITIATIVE
           ? this.#computeInitiativeResults(combat, state) : null,
-        isDeclarationInteractive: step.type === PHASE_TYPES.DECLARATION && status === "current"
+        isDeclarationInteractive: step.type === PHASE_TYPES.DECLARATION && status === "current",
+        interruptables: status !== "past"
+          ? this.#computeInterruptables(step, chain, declarations, state?.interrupts ?? {}, combat) : []
       });
     };
 
@@ -189,6 +193,28 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     return list;
   }
 
+  #computeInterruptables(step, chain, declarations, interrupts, combat) {
+    if ( !combat || !step?.nodeId ) return [];
+    const results = [];
+    for ( const node of chain ) {
+      const actions = node.actions ?? node.children?.flatMap(c => c.actions ?? []) ?? [];
+      for ( const action of actions ) {
+        if ( !action.interruptable || action.unlocksPhase !== step.nodeId ) continue;
+        for ( const combatant of combat.combatants ) {
+          const declared = declarations[combatant.id];
+          if ( Array.isArray(declared) && declared.includes(action.id) ) {
+            results.push({
+              id:          combatant.id,
+              name:        combatant.name,
+              interrupted: !!interrupts[combatant.id]
+            });
+          }
+        }
+      }
+    }
+    return results;
+  }
+
   /** @override */
   _onRender(context, options) {
     super._onRender?.(context, options);
@@ -261,5 +287,12 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onEndCombat() {
     await phaseEngine.combat?.endCombat();
+  }
+
+  static async #onToggleInterrupt(_event, target) {
+    const id = target.closest("[data-combatant-id]")?.dataset.combatantId;
+    if ( !id ) return;
+    const current = phaseEngine.state?.interrupts?.[id] ?? false;
+    await phaseEngine.setInterrupted(id, !current);
   }
 }

@@ -57,6 +57,7 @@ export class PhaseEngine {
       stepIndex: 0,
       expansion: [],
       declarations: {},
+      interrupts: {},
       initiativeOrder: [],
       lastInitiativeRollers: {},
       history: []
@@ -159,6 +160,17 @@ export class PhaseEngine {
     if ( !Array.isArray(arr) ) return;
     state.declarations[combatantId] = arr.filter(a => a !== actionId);
     state.expansion = expandChain(this.chain, this.#combat, state);
+    await setEngineState(this.#combat, state);
+    this.#emit();
+  }
+
+  async setInterrupted(combatantId, interrupted) {
+    if ( !game.user.isGM || !this.#combat ) return;
+    const state = this.state;
+    if ( !state ) return;
+    state.interrupts ??= {};
+    if ( interrupted ) state.interrupts[combatantId] = true;
+    else delete state.interrupts[combatantId];
     await setEngineState(this.#combat, state);
     this.#emit();
   }
@@ -365,6 +377,7 @@ export class PhaseEngine {
     state.round = newRound ?? this.#combat.round ?? state.round + 1;
     state.stepIndex = 0;
     state.declarations = {};
+    state.interrupts = {};
     state.initiativeOrder = [];
     state.expansion = expandChain(this.chain, this.#combat, state);
     await setEngineState(this.#combat, state);

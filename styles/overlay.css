@@ -449,3 +449,87 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* -------------------------------------------- */
+/*  Interrupt panel — hover popover on phase     */
+/*  cards that have interruptable declarations.  */
+/* -------------------------------------------- */
+
+.osr-phase-overlay__interrupt-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 100;
+  margin-top: 4px;
+  min-width: 180px;
+  background: rgba(20, 16, 12, 0.96);
+  border: 1px solid var(--color-border-dark, #1f1b16);
+  border-radius: 6px;
+  padding: 8px 10px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  color: var(--color-text-light-highlight, #f0e6d2);
+  font-weight: normal;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease, visibility 0s linear 0.12s;
+}
+
+/* Invisible bridge so moving cursor to panel doesn't lose hover */
+.osr-phase-overlay__interrupt-panel::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 8px;
+}
+
+.osr-phase-overlay__card:hover .osr-phase-overlay__interrupt-panel,
+.osr-phase-overlay__interrupt-panel:hover {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.12s ease, visibility 0s;
+}
+
+.osr-phase-overlay__interrupt-panel header {
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.6;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.osr-phase-overlay__interrupt-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.osr-phase-overlay__interrupt-row.is-interrupted .osr-phase-overlay__interrupt-name {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.osr-phase-overlay__interrupt-name {
+  flex: 1 1 auto;
+  text-decoration: none;
+}
+
+.osr-phase-overlay__interrupt-btn {
+  flex-shrink: 0;
+  color: #ff8a8a;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 4px;
+  line-height: 1;
+  border-radius: 3px;
+}
+.osr-phase-overlay__interrupt-btn:hover {
+  background: rgba(220, 80, 80, 0.2);
+}

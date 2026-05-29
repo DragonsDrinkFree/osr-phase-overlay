@@ -103,6 +103,23 @@
         </aside>
         {{/if}}
 
+        {{#if @root.isGM}}{{#if s.interruptables.length}}
+        <aside class="osr-phase-overlay__interrupt-panel" role="tooltip">
+          <header>{{localize 'OSRPHASE.Overlay.InterruptHeader'}}</header>
+          {{#each s.interruptables as |c|}}
+          <div class="osr-phase-overlay__interrupt-row{{#if c.interrupted}} is-interrupted{{/if}}"
+               data-combatant-id="{{c.id}}">
+            <span class="osr-phase-overlay__interrupt-name">{{c.name}}</span>
+            <button type="button" class="osr-phase-overlay__interrupt-btn"
+                    data-action="toggleInterrupt" data-combatant-id="{{c.id}}"
+                    data-tooltip="{{#if c.interrupted}}{{localize 'OSRPHASE.Overlay.UnInterrupt'}}{{else}}{{localize 'OSRPHASE.Overlay.Interrupt'}}{{/if}}">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          {{/each}}
+        </aside>
+        {{/if}}{{/if}}
+
       </li>
       {{/if}}
       {{/if}}

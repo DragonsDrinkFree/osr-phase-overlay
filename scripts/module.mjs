@@ -1,4 +1,4 @@
-import { MODULE_ID, SETTINGS, NETWORK } from "./const.mjs";
+import { MODULE_ID, SETTINGS, NETWORK, HOOKS } from "./const.mjs";
 import { InitiativeRollDialog } from "./apps/initiative-roll-dialog.mjs";
 import { phaseEngine } from "./engine/phase-engine.mjs";
 import { DEFAULT_BX_CHAIN } from "./engine/default-chain.mjs";
@@ -10,6 +10,7 @@ import { OSRCombatTracker } from "./apps/osr-combat-tracker.mjs";
 import { GMDeclarationDialog } from "./apps/gm-declaration-dialog.mjs";
 import { registerCombatHooks } from "./hooks/combat-hooks.mjs";
 import { registerDeclarationFlow } from "./player/declarations-flow.mjs";
+import { refreshHighlights, clearAllHighlights } from "./canvas/token-highlights.mjs";
 
 /** @type {PhaseOverlay|null} */
 let overlay = null;
@@ -37,6 +38,14 @@ Hooks.once("init", () => {
 
 Hooks.once("ready", async () => {
   game.socket.on(NETWORK.CHANNEL, handleSocket);
+
+  Hooks.on(HOOKS.STATE_CHANGED, (engine) => {
+    refreshHighlights(engine.chain, engine.state, engine.combat);
+  });
+
+  Hooks.on("canvasReady", () => {
+    if ( phaseEngine.state ) refreshHighlights(phaseEngine.chain, phaseEngine.state, phaseEngine.combat);
+  });
 
   const combat = game.combat;
   if ( combat ) {

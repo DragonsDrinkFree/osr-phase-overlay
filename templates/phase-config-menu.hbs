@@ -17,8 +17,9 @@
         {{#each nodes as |node|}}
 
         {{#if node.isSection}}
-        <div class="phase-cfg__group-block">
+        <div class="phase-cfg__group-block" data-draggable-phase="{{node.id}}">
           <div class="phase-cfg__group-header">
+            <i class="fa-solid fa-grip-vertical phase-cfg__drag-handle" aria-hidden="true"></i>
             <i class="fa-solid fa-users-rectangle"></i>
             <span class="phase-cfg__group-name">{{node.label}}</span>
             <span class="phase-cfg__type-badge">{{node.sectionRepeat}}</span>
@@ -26,12 +27,6 @@
               <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.PhaseEditor.AddChildPhase'}}
             </button>
             <div class="phase-cfg__card-actions">
-              <button type="button" class="phase-cfg__move-btn" title="Move up"
-                      data-action="movePhaseUp" data-phase-id="{{node.id}}"
-                      {{#if node.isFirst}}disabled{{/if}}><i class="fa-solid fa-chevron-up"></i></button>
-              <button type="button" class="phase-cfg__move-btn" title="Move down"
-                      data-action="movePhaseDown" data-phase-id="{{node.id}}"
-                      {{#if node.isLast}}disabled{{/if}}><i class="fa-solid fa-chevron-down"></i></button>
               <button type="button" class="phase-cfg__edit-btn" title="Edit"
                       data-action="editPhase" data-phase-id="{{node.id}}"><i class="fa-solid fa-pen"></i></button>
               <button type="button" class="phase-cfg__remove-btn" title="Remove"
@@ -40,17 +35,12 @@
           </div>
           <div class="phase-cfg__group-phases">
             {{#each node.children as |child|}}
-            <div class="phase-cfg__phase-card phase-cfg__phase-card--{{child.type}}">
+            <div class="phase-cfg__phase-card phase-cfg__phase-card--{{child.type}}" data-draggable-phase="{{child.id}}">
+              <i class="fa-solid fa-grip-vertical phase-cfg__drag-handle" aria-hidden="true"></i>
               <i class="{{child.icon}} phase-cfg__card-icon"></i>
               <span class="phase-cfg__card-label">{{child.label}}</span>
               <span class="phase-cfg__type-badge">{{child.type}}</span>
               <div class="phase-cfg__card-actions">
-                <button type="button" class="phase-cfg__move-btn" title="Move up"
-                        data-action="movePhaseUp" data-phase-id="{{child.id}}"
-                        {{#if child.isFirst}}disabled{{/if}}><i class="fa-solid fa-chevron-up"></i></button>
-                <button type="button" class="phase-cfg__move-btn" title="Move down"
-                        data-action="movePhaseDown" data-phase-id="{{child.id}}"
-                        {{#if child.isLast}}disabled{{/if}}><i class="fa-solid fa-chevron-down"></i></button>
                 <button type="button" class="phase-cfg__edit-btn" title="Edit"
                         data-action="editPhase" data-phase-id="{{child.id}}"><i class="fa-solid fa-pen"></i></button>
                 <button type="button" class="phase-cfg__remove-btn" title="Remove"
@@ -62,17 +52,12 @@
         </div>
 
         {{else}}
-        <div class="phase-cfg__phase-card phase-cfg__phase-card--{{node.type}}">
+        <div class="phase-cfg__phase-card phase-cfg__phase-card--{{node.type}}" data-draggable-phase="{{node.id}}">
+          <i class="fa-solid fa-grip-vertical phase-cfg__drag-handle" aria-hidden="true"></i>
           <i class="{{node.icon}} phase-cfg__card-icon"></i>
           <span class="phase-cfg__card-label">{{node.label}}</span>
           <span class="phase-cfg__type-badge">{{node.type}}</span>
           <div class="phase-cfg__card-actions">
-            <button type="button" class="phase-cfg__move-btn" title="Move up"
-                    data-action="movePhaseUp" data-phase-id="{{node.id}}"
-                    {{#if node.isFirst}}disabled{{/if}}><i class="fa-solid fa-chevron-up"></i></button>
-            <button type="button" class="phase-cfg__move-btn" title="Move down"
-                    data-action="movePhaseDown" data-phase-id="{{node.id}}"
-                    {{#if node.isLast}}disabled{{/if}}><i class="fa-solid fa-chevron-down"></i></button>
             <button type="button" class="phase-cfg__edit-btn" title="Edit"
                     data-action="editPhase" data-phase-id="{{node.id}}"><i class="fa-solid fa-pen"></i></button>
             <button type="button" class="phase-cfg__remove-btn" title="Remove"

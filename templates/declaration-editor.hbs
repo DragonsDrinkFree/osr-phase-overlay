@@ -34,6 +34,23 @@
       </select>
     </div>
 
+    <div class="form-group">
+      <label>{{localize "OSRPHASE.DeclEditor.Interruptable"}}</label>
+      <input type="checkbox" name="interruptable"{{#if decl.interruptable}} checked{{/if}}>
+    </div>
+
+    <div class="form-group decl-editor__highlight-row">
+      <label>{{localize "OSRPHASE.DeclEditor.HighlightBefore"}}</label>
+      <input type="checkbox" name="highlightBefore"{{#if decl.highlightBefore}} checked{{/if}}>
+      <input type="color" name="highlightBeforeColor" value="{{decl.highlightBeforeColor}}">
+    </div>
+
+    <div class="form-group decl-editor__highlight-row">
+      <label>{{localize "OSRPHASE.DeclEditor.HighlightAfter"}}</label>
+      <input type="checkbox" name="highlightAfter"{{#if decl.highlightAfter}} checked{{/if}}>
+      <input type="color" name="highlightAfterColor" value="{{decl.highlightAfterColor}}">
+    </div>
+
   </div>
 
   <footer class="decl-editor__footer">

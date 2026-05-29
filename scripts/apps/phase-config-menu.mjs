@@ -123,7 +123,12 @@ class DeclarationEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) 
     return {
       decl: {
         ...this.#declaration,
-        label: game.i18n.localize(this.#declaration.label)
+        label:              game.i18n.localize(this.#declaration.label),
+        interruptable:       !!this.#declaration.interruptable,
+        highlightBefore:     !!this.#declaration.highlightBefore,
+        highlightBeforeColor: this.#declaration.highlightBeforeColor ?? "#ffffff",
+        highlightAfter:      !!this.#declaration.highlightAfter,
+        highlightAfterColor:  this.#declaration.highlightAfterColor  ?? "#ffffff"
       },
       availablePhases: this.#availablePhases.map(p => ({
         ...p, selected: p.id === this.#declaration.unlocksPhase
@@ -150,11 +155,21 @@ class DeclarationEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) 
                   || this.#declaration.label;
     const icon  = el.querySelector('input[data-icon-input]')?.value
                   || this.#declaration.icon;
-    const unlocksPhase = el.querySelector('[name="unlocksPhase"]')?.value || null;
+    const unlocksPhase  = el.querySelector('[name="unlocksPhase"]')?.value || null;
+    const description   = el.querySelector("[data-description-editor]")?.innerHTML ?? "";
+    const interruptable       = el.querySelector('[name="interruptable"]')?.checked ?? false;
+    const highlightBefore     = el.querySelector('[name="highlightBefore"]')?.checked ?? false;
+    const highlightBeforeColor = el.querySelector('[name="highlightBeforeColor"]')?.value ?? "#ffffff";
+    const highlightAfter      = el.querySelector('[name="highlightAfter"]')?.checked ?? false;
+    const highlightAfterColor  = el.querySelector('[name="highlightAfterColor"]')?.value ?? "#ffffff";
 
-    const description = el.querySelector("[data-description-editor]")?.innerHTML ?? "";
-
-    this.#onSaved({ ...this.#declaration, label, icon, description, unlocksPhase });
+    this.#onSaved({
+      ...this.#declaration,
+      label, icon, description, unlocksPhase,
+      interruptable,
+      highlightBefore, highlightBeforeColor,
+      highlightAfter,  highlightAfterColor
+    });
     await this.close();
   }
 }
@@ -297,8 +312,6 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       addChildPhase:     PhaseConfigMenu.#onAddChildPhase,
       editPhase:         PhaseConfigMenu.#onEditPhase,
       removePhase:       PhaseConfigMenu.#onRemovePhase,
-      movePhaseUp:       PhaseConfigMenu.#onMovePhaseUp,
-      movePhaseDown:     PhaseConfigMenu.#onMovePhaseDown,
       exportChain:       PhaseConfigMenu.#onExportChain,
       importChain:       PhaseConfigMenu.#onImportChain,
       loadPreset:        PhaseConfigMenu.#onLoadPreset
@@ -310,6 +323,8 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   #draft = null;
+  #dragPhaseId = null;
+  #dragAbort = null;
 
   /** @override */
   async _prepareContext(_options) {
@@ -375,6 +390,69 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       if ( cidx >= 0 ) return { list: node.children, idx: cidx };
     }
     return null;
+  }
+
+  /** @override */
+  _onRender(context, options) {
+    super._onRender?.(context, options);
+    this.#wireDrag();
+  }
+
+  /** @override */
+  _onClose(options) {
+    this.#dragAbort?.abort();
+    this.#dragAbort = null;
+    super._onClose?.(options);
+  }
+
+  #wireDrag() {
+    this.#dragAbort?.abort();
+    this.#dragAbort = new AbortController();
+    const { signal } = this.#dragAbort;
+
+    for (const el of this.element.querySelectorAll("[data-draggable-phase]")) {
+      el.setAttribute("draggable", "true");
+
+      el.addEventListener("dragstart", e => {
+        this.#dragPhaseId = el.dataset.draggablePhase;
+        e.dataTransfer.effectAllowed = "move";
+      }, { signal });
+
+      el.addEventListener("dragend", () => {
+        this.#dragPhaseId = null;
+        for (const d of this.element.querySelectorAll(".is-drag-over")) d.classList.remove("is-drag-over");
+      }, { signal });
+
+      el.addEventListener("dragover", e => {
+        if (!this.#dragPhaseId) return;
+        const targetId = el.dataset.draggablePhase;
+        if (targetId === this.#dragPhaseId) return;
+        const from = this.#findNode(this.#dragPhaseId);
+        const to   = this.#findNode(targetId);
+        if (!from || !to || from.list !== to.list) return;
+        e.preventDefault();
+        el.classList.add("is-drag-over");
+      }, { signal });
+
+      el.addEventListener("dragleave", e => {
+        if (!el.contains(e.relatedTarget)) el.classList.remove("is-drag-over");
+      }, { signal });
+
+      el.addEventListener("drop", e => {
+        e.preventDefault();
+        el.classList.remove("is-drag-over");
+        const targetId = el.dataset.draggablePhase;
+        if (!this.#dragPhaseId || this.#dragPhaseId === targetId) return;
+        const from = this.#findNode(this.#dragPhaseId);
+        const to   = this.#findNode(targetId);
+        if (!from || !to || from.list !== to.list) return;
+        const item = from.list.splice(from.idx, 1)[0];
+        const insertAt = from.idx < to.idx ? to.idx - 1 : to.idx;
+        from.list.splice(insertAt, 0, item);
+        this.#dragPhaseId = null;
+        this.render();
+      }, { signal });
+    }
   }
 
   /* --------------------------------------------------- */
@@ -505,22 +583,6 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       if ( !confirmed ) return;
     }
     found.list.splice(found.idx, 1);
-    this.render();
-  }
-
-  static #onMovePhaseUp(_event, target) {
-    const found = this.#findNode(target.dataset.phaseId);
-    if ( !found || found.idx === 0 ) return;
-    const { list, idx } = found;
-    [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
-    this.render();
-  }
-
-  static #onMovePhaseDown(_event, target) {
-    const found = this.#findNode(target.dataset.phaseId);
-    if ( !found || found.idx >= found.list.length - 1 ) return;
-    const { list, idx } = found;
-    [list[idx], list[idx + 1]] = [list[idx + 1], list[idx]];
     this.render();
   }
 
