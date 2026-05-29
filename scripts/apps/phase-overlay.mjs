@@ -37,6 +37,9 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
   /** @type {number|null} Hook id for engine state changes */
   #stateChangedHookId = null;
 
+  /** @type {AbortController|null} */
+  #macroAbort = null;
+
   /** @override */
   async _prepareContext(_options) {
     const combat = phaseEngine.combat;
@@ -49,6 +52,9 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     const chain = phaseEngine.chain;
     const items = this.#buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations, chain);
 
+    const currentStep = expansion[stepIndex] ?? null;
+    const currentPhaseId = currentStep?.nodeId ?? null;
+
     return {
       isGM: game.user.isGM,
       hasCombat: !!combat,
@@ -59,7 +65,9 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       canAdvance:  expansion.length > 0,
       canPrevRound: !!combat && (combat.round ?? 1) > 1,
       canNextRound: !!combat,
-      round:        combat?.round ?? 1
+      round:        combat?.round ?? 1,
+      macros:       this.#buildMacroList(currentPhaseId),
+      currentPhaseName: currentStep ? game.i18n.localize(currentStep.label ?? "") : null
     };
   }
 
@@ -215,6 +223,25 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     return results;
   }
 
+  #buildMacroList(currentPhaseId) {
+    let entries;
+    try { entries = game.settings.get(MODULE_ID, SETTINGS.COMBAT_MACROS) ?? []; }
+    catch ( _err ) { entries = []; }
+
+    const phase = [], global = [];
+    for ( const entry of entries ) {
+      const macro = game.macros?.get(entry.macroId);
+      if ( !macro ) continue;
+      const item = { id: macro.id, name: macro.name, img: macro.img };
+      if ( entry.phaseId ) {
+        if ( entry.phaseId === currentPhaseId ) phase.push(item);
+      } else {
+        global.push(item);
+      }
+    }
+    return { phase, global };
+  }
+
   /** @override */
   _onRender(context, options) {
     super._onRender?.(context, options);
@@ -222,6 +249,37 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#stateChangedHookId = Hooks.on(HOOKS.STATE_CHANGED, () => this.render());
     }
     this.#applyVisibility();
+    this.#wireMacroButton();
+  }
+
+  #wireMacroButton() {
+    this.#macroAbort?.abort();
+    this.#macroAbort = new AbortController();
+    const { signal } = this.#macroAbort;
+
+    const btn = this.element?.querySelector(".osr-phase-overlay__macro-btn");
+    const dropdown = this.element?.querySelector(".osr-phase-overlay__macro-dropdown");
+    if ( !btn || !dropdown ) return;
+
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      const open = dropdown.classList.toggle("is-open");
+      btn.classList.toggle("is-open", open);
+    }, { signal });
+
+    for ( const item of dropdown.querySelectorAll(".osr-phase-overlay__macro-item") ) {
+      item.addEventListener("click", e => {
+        e.stopPropagation();
+        dropdown.classList.remove("is-open");
+        btn.classList.remove("is-open");
+        game.macros?.get(item.dataset.macroId)?.execute();
+      }, { signal });
+    }
+
+    document.addEventListener("click", () => {
+      dropdown.classList.remove("is-open");
+      btn.classList.remove("is-open");
+    }, { signal });
   }
 
   /** @override */
@@ -230,6 +288,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       Hooks.off(HOOKS.STATE_CHANGED, this.#stateChangedHookId);
       this.#stateChangedHookId = null;
     }
+    this.#macroAbort?.abort();
+    this.#macroAbort = null;
     super._onClose?.(options);
   }
 

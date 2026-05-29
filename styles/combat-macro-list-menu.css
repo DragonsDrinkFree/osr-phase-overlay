@@ -1,0 +1,213 @@
+/* -------------------------------------------- */
+/*  Combat Macro List Menu                      */
+/* -------------------------------------------- */
+
+.osr-combat-macro-list-menu .cml {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.cml-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cml-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+}
+
+.cml-entry__img {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex: 0 0 auto;
+}
+
+.cml-entry__name {
+  flex: 1 1 auto;
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cml-entry__phase {
+  flex: 0 0 auto;
+  font-size: 11px;
+  opacity: 0.65;
+  background: rgba(255, 255, 255, 0.07);
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.cml-entry__btns {
+  display: flex;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.cml-entry__btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  opacity: 0.45;
+  padding: 3px 5px;
+  color: inherit;
+  line-height: 1;
+  border-radius: 3px;
+}
+
+.cml-entry__btn:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
+.cml-entry__btn--remove:hover { color: #ff6b6b; background: rgba(220, 60, 60, 0.12); }
+
+.cml-empty {
+  margin: 0;
+  text-align: center;
+  opacity: 0.5;
+  font-style: italic;
+  padding: 12px 0;
+  font-size: 13px;
+}
+
+.cml-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* -------------------------------------------- */
+/*  Macro Picker Dialog                         */
+/* -------------------------------------------- */
+
+.osr-macro-picker .macro-picker {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8px;
+  gap: 8px;
+}
+
+.macro-picker__search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.macro-picker__search {
+  flex: 1 1 auto;
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+.macro-picker__new-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.macro-picker__list {
+  flex: 1 1 auto;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.macro-picker__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.macro-picker__item:hover { background: rgba(255, 255, 255, 0.07); }
+
+.macro-picker__item.is-selected {
+  background: rgba(60, 90, 200, 0.28);
+  outline: 1px solid rgba(110, 150, 230, 0.45);
+}
+
+.macro-picker__img {
+  width: 22px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex: 0 0 auto;
+}
+
+.macro-picker__name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.macro-picker__empty {
+  padding: 10px 8px;
+  font-size: 12px;
+  opacity: 0.5;
+  font-style: italic;
+  list-style: none;
+}
+
+.macro-picker__bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.macro-picker__phase-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.macro-picker__phase-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.macro-picker__phase {
+  flex: 1 1 auto;
+  font-size: 12px;
+}
+
+.macro-picker__actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.macro-picker__edit-btn { font-size: 12px; }
+.macro-picker__assign-btn { font-size: 12px; }

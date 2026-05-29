@@ -533,3 +533,109 @@
 .osr-phase-overlay__interrupt-btn:hover {
   background: rgba(220, 80, 80, 0.2);
 }
+
+/* -------------------------------------------- */
+/*  Macro list — M button + dropdown            */
+/* -------------------------------------------- */
+
+.osr-phase-overlay__macro-wrap {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.osr-phase-overlay__macro-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: rgba(60, 90, 200, 0.22);
+  border: 1px solid rgba(110, 150, 230, 0.4);
+  border-radius: 6px;
+  color: #9bb3f0;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.osr-phase-overlay__macro-btn:hover {
+  background: rgba(60, 90, 200, 0.38);
+}
+
+.osr-phase-overlay__macro-btn.is-open {
+  background: rgba(60, 90, 200, 0.45);
+  border-color: rgba(110, 150, 230, 0.65);
+}
+
+.osr-phase-overlay__macro-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 110;
+  min-width: 160px;
+  max-width: 240px;
+  background: rgba(20, 16, 12, 0.97);
+  border: 1px solid var(--color-border-dark, #1f1b16);
+  border-radius: 6px;
+  padding: 6px 4px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
+  display: none;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.osr-phase-overlay__macro-dropdown.is-open {
+  display: flex;
+}
+
+.osr-phase-overlay__macro-section {
+  margin: 0;
+  padding: 4px 8px 2px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.5;
+  color: var(--color-text-light-highlight, #f0e6d2);
+}
+
+.osr-phase-overlay__macro-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 5px 8px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--color-text-light-highlight, #f0e6d2);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  width: 100%;
+}
+
+.osr-phase-overlay__macro-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.osr-phase-overlay__macro-img {
+  width: 18px;
+  height: 18px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex: 0 0 auto;
+}
+
+.osr-phase-overlay__macro-empty {
+  padding: 6px 8px;
+  font-size: 11px;
+  opacity: 0.5;
+  font-style: italic;
+  color: var(--color-text-light-highlight, #f0e6d2);
+}

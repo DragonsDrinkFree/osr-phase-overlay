@@ -139,6 +139,35 @@
   {{#if isGM}}{{#if hasCombat}}
   <div class="osr-phase-overlay__controls">
 
+    {{!-- Macro list button — always visible, pinned to far left --}}
+    <div class="osr-phase-overlay__macro-wrap">
+      <button type="button" class="osr-phase-overlay__macro-btn"
+              data-tooltip="{{localize 'OSRPHASE.MacroList.Title'}}">M</button>
+      <div class="osr-phase-overlay__macro-dropdown">
+        {{#if macros.phase.length}}
+        <p class="osr-phase-overlay__macro-section">{{currentPhaseName}}</p>
+        {{#each macros.phase as |m|}}
+        <button type="button" class="osr-phase-overlay__macro-item" data-macro-id="{{m.id}}">
+          {{#if m.img}}<img class="osr-phase-overlay__macro-img" src="{{m.img}}" alt="">{{/if}}
+          <span>{{m.name}}</span>
+        </button>
+        {{/each}}
+        {{/if}}
+        {{#if macros.global.length}}
+        <p class="osr-phase-overlay__macro-section">{{localize 'OSRPHASE.MacroList.Global'}}</p>
+        {{#each macros.global as |m|}}
+        <button type="button" class="osr-phase-overlay__macro-item" data-macro-id="{{m.id}}">
+          {{#if m.img}}<img class="osr-phase-overlay__macro-img" src="{{m.img}}" alt="">{{/if}}
+          <span>{{m.name}}</span>
+        </button>
+        {{/each}}
+        {{/if}}
+        {{#unless macros.phase.length}}{{#unless macros.global.length}}
+        <span class="osr-phase-overlay__macro-empty">{{localize 'OSRPHASE.MacroList.Empty'}}</span>
+        {{/unless}}{{/unless}}
+      </div>
+    </div>
+
     {{#unless combatStarted}}
     {{!-- Pre-combat — large Start + End buttons --}}
     <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--start"

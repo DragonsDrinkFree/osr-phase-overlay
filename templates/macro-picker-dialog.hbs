@@ -1,0 +1,47 @@
+<div class="macro-picker">
+
+  <div class="macro-picker__search-row">
+    <input type="search" class="macro-picker__search"
+           placeholder="{{localize 'OSRPHASE.MacroPicker.SearchPlaceholder'}}">
+    <button type="button" class="macro-picker__new-btn" data-action="newMacro">
+      <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.MacroPicker.NewMacro'}}
+    </button>
+  </div>
+
+  <ul class="macro-picker__list">
+    {{#each macros as |m|}}
+    <li class="macro-picker__item{{#if m.isSelected}} is-selected{{/if}}"
+        data-macro-id="{{m.id}}" data-name="{{m.name}}">
+      {{#if m.img}}<img class="macro-picker__img" src="{{m.img}}" alt="">{{/if}}
+      <span class="macro-picker__name">{{m.name}}</span>
+    </li>
+    {{/each}}
+    {{#unless macros.length}}
+    <li class="macro-picker__empty">{{localize 'OSRPHASE.MacroList.NoMacros'}}</li>
+    {{/unless}}
+  </ul>
+
+  <div class="macro-picker__bottom">
+    <div class="macro-picker__phase-row">
+      <label class="macro-picker__phase-label">{{localize 'OSRPHASE.MacroList.PhaseLabel'}}</label>
+      <select class="macro-picker__phase">
+        {{#each phaseOptions as |p|}}
+        <option value="{{p.id}}"{{#if p.selected}} selected{{/if}}>{{p.name}}</option>
+        {{/each}}
+      </select>
+    </div>
+
+    <div class="macro-picker__actions">
+      <button type="button" class="macro-picker__edit-btn" data-action="editMacro"
+              {{#unless hasSelected}}disabled{{/unless}}
+              data-tooltip="{{localize 'OSRPHASE.MacroPicker.EditMacro'}}">
+        <i class="fa-solid fa-pen-to-square"></i> {{localize 'OSRPHASE.MacroPicker.EditMacro'}}
+      </button>
+      <button type="button" class="bright macro-picker__assign-btn" data-action="assign"
+              {{#unless hasSelected}}disabled{{/unless}}>
+        <i class="fa-solid fa-check"></i> {{localize 'OSRPHASE.MacroPicker.Assign'}}
+      </button>
+    </div>
+  </div>
+
+</div>

@@ -8,6 +8,7 @@ import { PhaseConfigMenu } from "./apps/phase-config-menu.mjs";
 import { DefaultGroupsMenu } from "./apps/default-groups-menu.mjs";
 import { OSRCombatTracker } from "./apps/osr-combat-tracker.mjs";
 import { GMDeclarationDialog } from "./apps/gm-declaration-dialog.mjs";
+import { CombatMacroListMenu } from "./apps/combat-macro-list-menu.mjs";
 import { registerCombatHooks } from "./hooks/combat-hooks.mjs";
 import { registerDeclarationFlow } from "./player/declarations-flow.mjs";
 import { refreshHighlights, clearAllHighlights } from "./canvas/token-highlights.mjs";
@@ -179,6 +180,22 @@ function registerSettings() {
     hint:       "OSRPHASE.Settings.DefaultGroupsMenu.Hint",
     icon:       "fa-solid fa-users-gear",
     type:       DefaultGroupsMenu,
+    restricted: true
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.COMBAT_MACROS, {
+    scope:   "world",
+    config:  false,
+    type:    Array,
+    default: []
+  });
+
+  game.settings.registerMenu(MODULE_ID, SETTINGS.COMBAT_MACROS_MENU, {
+    name:       "OSRPHASE.MacroList.MenuTitle",
+    label:      "OSRPHASE.MacroList.MenuLabel",
+    hint:       "OSRPHASE.MacroList.MenuHint",
+    icon:       "fa-solid fa-book-open",
+    type:       CombatMacroListMenu,
     restricted: true
   });
 }

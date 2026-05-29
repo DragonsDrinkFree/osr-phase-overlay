@@ -1,0 +1,36 @@
+<div class="cml">
+
+  {{#if entries.length}}
+  <ul class="cml-list">
+    {{#each entries as |e|}}
+    <li class="cml-entry" data-entry-index="{{e.index}}">
+      {{#if e.macroImg}}<img class="cml-entry__img" src="{{e.macroImg}}" alt="">{{/if}}
+      <span class="cml-entry__name">{{e.macroName}}</span>
+      <span class="cml-entry__phase">{{e.phaseName}}</span>
+      <div class="cml-entry__btns">
+        <button type="button" class="cml-entry__btn" data-action="editEntry"
+                data-tooltip="{{localize 'OSRPHASE.MacroList.EditEntry'}}">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+        <button type="button" class="cml-entry__btn cml-entry__btn--remove" data-action="removeEntry"
+                data-tooltip="{{localize 'OSRPHASE.MacroList.RemoveMacro'}}">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </li>
+    {{/each}}
+  </ul>
+  {{else}}
+  <p class="cml-empty">{{localize 'OSRPHASE.MacroList.Empty'}}</p>
+  {{/if}}
+
+  <footer class="cml-footer">
+    <button type="button" data-action="assignMacro">
+      <i class="fa-solid fa-plus"></i> {{localize 'OSRPHASE.MacroList.Assign'}}
+    </button>
+    <button type="button" class="bright" data-action="save">
+      <i class="fa-solid fa-floppy-disk"></i> {{localize 'OSRPHASE.MacroList.Save'}}
+    </button>
+  </footer>
+
+</div>
