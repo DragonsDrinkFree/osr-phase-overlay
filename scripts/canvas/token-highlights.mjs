@@ -1,4 +1,4 @@
-import { PHASE_TYPES } from "../const.mjs";
+import { collectDeclarationActions } from "../engine/chain-utils.mjs";
 
 const HIGHLIGHT_NAME = "__osr_hl__";
 
@@ -43,43 +43,44 @@ function computeHighlightMap(chain, state, combat) {
   const map = new Map();
   if ( !state?.declarations || !state?.expansion ) return map;
 
-  const stepIndex   = state.stepIndex ?? 0;
-  const currentStep = state.expansion[stepIndex];
+  const stepIndex = state.stepIndex ?? 0;
 
   // Collect all action definitions from the chain's declaration node(s).
-  const actionDefs = [];
-  for ( const node of chain ) {
-    if ( node.type === PHASE_TYPES.DECLARATION ) {
-      for ( const a of node.actions ?? [] ) actionDefs.push(a);
-    }
-    for ( const child of node.children ?? [] ) {
-      if ( child.type === PHASE_TYPES.DECLARATION ) {
-        for ( const a of child.actions ?? [] ) actionDefs.push(a);
-      }
-    }
-  }
+  const actionDefs = collectDeclarationActions(chain);
 
   if ( !actionDefs.length ) return map;
 
-  // Index expansion steps by nodeId for quick "already-passed" lookup.
-  const stepsByNodeId = new Map();
-  for ( let i = 0; i < state.expansion.length; i++ ) {
-    const step = state.expansion[i];
-    if ( step.nodeId && !stepsByNodeId.has(step.nodeId) ) {
-      stepsByNodeId.set(step.nodeId, i);
+  const initiativeRolled = (state.initiativeOrder?.length ?? 0) > 0;
+
+  // A combatant's group id (matches the grouping used when expanding the chain).
+  const groupIdOf = combatantId => {
+    const c = combat.combatants?.get(combatantId);
+    return c?.group?.id ?? c?.group ?? null;
+  };
+
+  // Index of the expansion step that resolves `phaseId` for the combatant's group.
+  // Group-scoped phases appear once per group (matched via contextGroupId); global
+  // phases appear once with contextGroupId === null. This is what keeps a hostile
+  // caster's highlight tied to the hostile group's magic phase rather than the first
+  // group's, regardless of initiative order.
+  const resolvingIndexFor = (phaseId, groupId) => {
+    for ( let i = 0; i < state.expansion.length; i++ ) {
+      const step = state.expansion[i];
+      if ( step.nodeId !== phaseId ) continue;
+      if ( step.contextGroupId == null || step.contextGroupId === groupId ) return i;
     }
-  }
+    return -1;
+  };
 
   for ( const [combatantId, actionIds] of Object.entries(state.declarations) ) {
     if ( !Array.isArray(actionIds) ) continue;
+    const groupId = groupIdOf(combatantId);
     for ( const actionId of actionIds ) {
       const action = actionDefs.find(a => a.id === actionId);
       if ( !action || !action.unlocksPhase ) continue;
 
-      const resolvingStepIdx = stepsByNodeId.get(action.unlocksPhase) ?? -1;
+      const resolvingStepIdx = resolvingIndexFor(action.unlocksPhase, groupId);
       if ( resolvingStepIdx < 0 ) continue;
-
-      const initiativeRolled = (state.initiativeOrder?.length ?? 0) > 0;
 
       // "Before" — active from when initiative is rolled until the resolving phase passes.
       // Clears immediately if the combatant has been marked as interrupted.

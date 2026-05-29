@@ -52,6 +52,15 @@ function maybeOpenDialogs() {
   const myCombatants = combat.combatants.filter(c => isOwnedByMe(c));
   if ( myCombatants.length === 0 ) return;
 
+  // Close automatically once every owned combatant has declared. The player can reopen
+  // via the overlay's declaration toggle if they want to revise a choice.
+  const declarations = phaseEngine.state?.declarations ?? {};
+  if ( myCombatants.every(c => c.id in declarations) ) {
+    playerDialog?.close();
+    playerDialog = null;
+    return;
+  }
+
   if ( playerDialog ) {
     // Refresh existing dialog — updates checkboxes and re-highlights active declaration.
     // Use a bare truthy check (not `?.rendered`) so we don't double-create while a

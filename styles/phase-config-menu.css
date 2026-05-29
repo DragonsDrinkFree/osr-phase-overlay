@@ -61,11 +61,20 @@
 }
 .phase-cfg__drag-handle:active { cursor: grabbing; }
 
-/* Drop target highlight */
-[data-draggable-phase].is-drag-over {
-  outline: 2px dashed rgba(255, 255, 255, 0.45);
-  outline-offset: 2px;
+/* Drop target highlights — a line above/below a card for before/after insertion,
+ * or a full outline when dropping a phase into a section's children area. */
+.is-drag-over-top {
+  box-shadow: 0 -3px 0 -1px rgba(120, 200, 255, 0.9);
 }
+.is-drag-over-bottom {
+  box-shadow: 0 3px 0 -1px rgba(120, 200, 255, 0.9);
+}
+.is-drag-over-inside {
+  outline: 2px dashed rgba(120, 200, 255, 0.7);
+  outline-offset: -2px;
+  background: rgba(120, 200, 255, 0.08);
+}
+
 
 /* Individual phase card */
 .phase-cfg__phase-card {
@@ -193,6 +202,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 6px 8px;
+  min-height: 16px;  /* keep a droppable area even when the section is empty */
 }
 
 

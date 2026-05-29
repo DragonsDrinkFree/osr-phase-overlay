@@ -1,5 +1,6 @@
-import { MODULE_ID, HOOKS, PHASE_TYPES, FLAGS } from "../const.mjs";
+import { MODULE_ID, PHASE_TYPES, FLAGS } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
+import { subscribeRender, unsubscribeRender } from "../utils.mjs";
 
 const CombatTracker = foundry.applications.sidebar.tabs.CombatTracker;
 
@@ -166,7 +167,7 @@ export class OSRCombatTracker extends CombatTracker {
     if ( !this.element ) return;
 
     if ( this.#stateChangedHookId === null ) {
-      this.#stateChangedHookId = Hooks.on(HOOKS.STATE_CHANGED, () => this.render());
+      this.#stateChangedHookId = subscribeRender(this);
     }
 
     // Sync engine to whichever combat the tracker is viewing (driven by the tracker header).
@@ -269,10 +270,8 @@ export class OSRCombatTracker extends CombatTracker {
 
   /** @override */
   _onClose(options) {
-    if ( this.#stateChangedHookId !== null ) {
-      Hooks.off(HOOKS.STATE_CHANGED, this.#stateChangedHookId);
-      this.#stateChangedHookId = null;
-    }
+    unsubscribeRender(this.#stateChangedHookId);
+    this.#stateChangedHookId = null;
     if ( this.#highlightedCombatantId ) {
       this.#setTokenHighlight(this.#highlightedCombatantId, false);
       this.#highlightedCombatantId = null;

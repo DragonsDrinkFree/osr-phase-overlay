@@ -405,53 +405,135 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
     super._onClose?.(options);
   }
 
+  #clearDragOver() {
+    for (const d of this.element.querySelectorAll(".is-drag-over-top, .is-drag-over-bottom, .is-drag-over-inside")) {
+      d.classList.remove("is-drag-over-top", "is-drag-over-bottom", "is-drag-over-inside");
+    }
+  }
+
+  /**
+   * Resolve where a drop on `el` should land for the currently-dragged node.
+   * Returns `{ targetId, mode, el, cls }` or null when the drop is not allowed.
+   *  - mode "before"/"after": insert relative to the target card, in the target's list
+   *    (this is what moves a phase into/out of a section, or reorders within a list).
+   *  - mode "inside": append the dragged phase to a section's children (empty-section / end drop).
+   * Sections may only land at the top level (no nested sections).
+   */
+  #computePlacement(el, e) {
+    const dragId = this.#dragPhaseId;
+    if (!dragId) return null;
+    const src = this.#findNode(dragId);
+    if (!src) return null;
+    const draggedIsSection = src.list[src.idx]?.type === PHASE_TYPES.GROUP;
+
+    // A section's children container — "drop into this section".
+    if (el.classList.contains("phase-cfg__group-phases")) {
+      if (draggedIsSection) return null; // no nested sections
+      const sectionId = el.closest("[data-draggable-phase]")?.dataset.draggablePhase;
+      if (!sectionId || sectionId === dragId) return null;
+      return { targetId: sectionId, mode: "inside", el, cls: "is-drag-over-inside" };
+    }
+
+    // A phase or section card.
+    const targetId = el.dataset.draggablePhase;
+    if (!targetId || targetId === dragId) return null;
+    const tgt = this.#findNode(targetId);
+    if (!tgt) return null;
+    if (draggedIsSection && tgt.list !== this.#draft) return null; // section can't go inside a section
+
+    const rect   = el.getBoundingClientRect();
+    const before = e.clientY < rect.top + rect.height / 2;
+    return {
+      targetId, el,
+      mode: before ? "before" : "after",
+      cls:  before ? "is-drag-over-top" : "is-drag-over-bottom"
+    };
+  }
+
+  /** Apply a placement resolved by {@link #computePlacement} to the draft. */
+  #applyPlacement(placement) {
+    const src = this.#findNode(this.#dragPhaseId);
+    if (!src) return;
+    const draggedNode = src.list[src.idx];
+
+    if (placement.mode === "inside") {
+      const section = this.#findNode(placement.targetId);
+      const sectionNode = section ? section.list[section.idx] : null;
+      if (!sectionNode || sectionNode.type !== PHASE_TYPES.GROUP) return;
+      src.list.splice(src.idx, 1);
+      sectionNode.children ??= [];
+      sectionNode.children.push(draggedNode);
+      return;
+    }
+
+    // Remove first, then recompute the target index (it may shift within a shared list).
+    src.list.splice(src.idx, 1);
+    const tgt = this.#findNode(placement.targetId);
+    if (!tgt) return;
+    const insertAt = tgt.idx + (placement.mode === "after" ? 1 : 0);
+    tgt.list.splice(insertAt, 0, draggedNode);
+  }
+
   #wireDrag() {
     this.#dragAbort?.abort();
     this.#dragAbort = new AbortController();
     const { signal } = this.#dragAbort;
 
+    const onDragOver = el => e => {
+      if (!this.#dragPhaseId) return;
+      const placement = this.#computePlacement(el, e);
+      if (!placement) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.#clearDragOver();
+      placement.el.classList.add(placement.cls);
+    };
+
+    const onDrop = el => e => {
+      if (!this.#dragPhaseId) return;
+      const placement = this.#computePlacement(el, e);
+      if (!placement) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.#clearDragOver();
+      this.#applyPlacement(placement);
+      this.#dragPhaseId = null;
+      this.render();
+    };
+
+    const onDragLeave = el => e => {
+      if (!el.contains(e.relatedTarget)) {
+        el.classList.remove("is-drag-over-top", "is-drag-over-bottom", "is-drag-over-inside");
+      }
+    };
+
+    // Draggable cards (phases + section blocks).
     for (const el of this.element.querySelectorAll("[data-draggable-phase]")) {
       el.setAttribute("draggable", "true");
 
       el.addEventListener("dragstart", e => {
+        // stopPropagation so a child card's drag isn't overwritten by its parent section block.
+        e.stopPropagation();
         this.#dragPhaseId = el.dataset.draggablePhase;
         e.dataTransfer.effectAllowed = "move";
       }, { signal });
 
-      el.addEventListener("dragend", () => {
+      el.addEventListener("dragend", e => {
+        e.stopPropagation();
         this.#dragPhaseId = null;
-        for (const d of this.element.querySelectorAll(".is-drag-over")) d.classList.remove("is-drag-over");
+        this.#clearDragOver();
       }, { signal });
 
-      el.addEventListener("dragover", e => {
-        if (!this.#dragPhaseId) return;
-        const targetId = el.dataset.draggablePhase;
-        if (targetId === this.#dragPhaseId) return;
-        const from = this.#findNode(this.#dragPhaseId);
-        const to   = this.#findNode(targetId);
-        if (!from || !to || from.list !== to.list) return;
-        e.preventDefault();
-        el.classList.add("is-drag-over");
-      }, { signal });
+      el.addEventListener("dragover",  onDragOver(el),  { signal });
+      el.addEventListener("dragleave", onDragLeave(el), { signal });
+      el.addEventListener("drop",      onDrop(el),      { signal });
+    }
 
-      el.addEventListener("dragleave", e => {
-        if (!el.contains(e.relatedTarget)) el.classList.remove("is-drag-over");
-      }, { signal });
-
-      el.addEventListener("drop", e => {
-        e.preventDefault();
-        el.classList.remove("is-drag-over");
-        const targetId = el.dataset.draggablePhase;
-        if (!this.#dragPhaseId || this.#dragPhaseId === targetId) return;
-        const from = this.#findNode(this.#dragPhaseId);
-        const to   = this.#findNode(targetId);
-        if (!from || !to || from.list !== to.list) return;
-        const item = from.list.splice(from.idx, 1)[0];
-        const insertAt = from.idx < to.idx ? to.idx - 1 : to.idx;
-        from.list.splice(insertAt, 0, item);
-        this.#dragPhaseId = null;
-        this.render();
-      }, { signal });
+    // Section children containers — accept drops "into" the section (empty section / append).
+    for (const container of this.element.querySelectorAll(".phase-cfg__group-phases")) {
+      container.addEventListener("dragover",  onDragOver(container),  { signal });
+      container.addEventListener("dragleave", onDragLeave(container), { signal });
+      container.addEventListener("drop",      onDrop(container),      { signal });
     }
   }
 

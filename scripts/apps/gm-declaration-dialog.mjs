@@ -1,5 +1,6 @@
-import { MODULE_ID, PHASE_TYPES, FLAGS } from "../const.mjs";
+import { MODULE_ID, FLAGS } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
+import { flattenPhaseNodes } from "../engine/chain-utils.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -30,7 +31,7 @@ export class GMDeclarationDialog extends HandlebarsApplicationMixin(ApplicationV
 
     // Resolve available actions from the active declaration node
     const current = phaseEngine.current();
-    const node = phaseEngine.chain.find(n => n.id === current?.nodeId);
+    const node = flattenPhaseNodes(phaseEngine.chain).find(n => n.id === current?.nodeId);
     const actionDefs = (node?.actions ?? []).map(a => ({
       id: a.id,
       label: game.i18n.localize(a.label)

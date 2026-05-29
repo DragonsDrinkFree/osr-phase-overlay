@@ -1,5 +1,7 @@
-import { MODULE_ID, HOOKS, SETTINGS, PHASE_TYPES, FLAGS } from "../const.mjs";
+import { MODULE_ID, SETTINGS, PHASE_TYPES, FLAGS } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
+import { collectDeclarationActions } from "../engine/chain-utils.mjs";
+import { subscribeRender, unsubscribeRender } from "../utils.mjs";
 import { toggleDeclarationsForCurrentUser } from "../player/declarations-flow.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -175,7 +177,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     if ( !combat?.groups ) return null;
     const order = state?.initiativeOrder ?? [];
     if ( order.length === 0 ) return null;
-    return order
+return order
       .filter(groupId => (combat.groups.get(groupId)?.members?.size ?? 0) > 0)
       .map(groupId => {
         const group = combat.groups.get(groupId);
@@ -204,19 +206,16 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
   #computeInterruptables(step, chain, declarations, interrupts, combat) {
     if ( !combat || !step?.nodeId ) return [];
     const results = [];
-    for ( const node of chain ) {
-      const actions = node.actions ?? node.children?.flatMap(c => c.actions ?? []) ?? [];
-      for ( const action of actions ) {
-        if ( !action.interruptable || action.unlocksPhase !== step.nodeId ) continue;
-        for ( const combatant of combat.combatants ) {
-          const declared = declarations[combatant.id];
-          if ( Array.isArray(declared) && declared.includes(action.id) ) {
-            results.push({
-              id:          combatant.id,
-              name:        combatant.name,
-              interrupted: !!interrupts[combatant.id]
-            });
-          }
+    for ( const action of collectDeclarationActions(chain) ) {
+      if ( !action.interruptable || action.unlocksPhase !== step.nodeId ) continue;
+      for ( const combatant of combat.combatants ) {
+        const declared = declarations[combatant.id];
+        if ( Array.isArray(declared) && declared.includes(action.id) ) {
+          results.push({
+            id:          combatant.id,
+            name:        combatant.name,
+            interrupted: !!interrupts[combatant.id]
+          });
         }
       }
     }
@@ -246,7 +245,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
   _onRender(context, options) {
     super._onRender?.(context, options);
     if ( this.#stateChangedHookId === null ) {
-      this.#stateChangedHookId = Hooks.on(HOOKS.STATE_CHANGED, () => this.render());
+      this.#stateChangedHookId = subscribeRender(this);
     }
     this.#applyVisibility();
     this.#wireMacroButton();
@@ -284,10 +283,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** @override */
   _onClose(options) {
-    if ( this.#stateChangedHookId !== null ) {
-      Hooks.off(HOOKS.STATE_CHANGED, this.#stateChangedHookId);
-      this.#stateChangedHookId = null;
-    }
+    unsubscribeRender(this.#stateChangedHookId);
+    this.#stateChangedHookId = null;
     this.#macroAbort?.abort();
     this.#macroAbort = null;
     super._onClose?.(options);

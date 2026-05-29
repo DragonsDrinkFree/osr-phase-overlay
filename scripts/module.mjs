@@ -65,7 +65,7 @@ Hooks.once("ready", async () => {
  * - GM-bound messages (player → GM) are processed only by the active GM.
  * - Player-bound messages (GM → player) are processed only by the targeted player.
  */
-function handleSocket(data) {
+async function handleSocket(data) {
   if ( !data ) return;
 
   if ( game.user.isGM ) {
@@ -80,11 +80,11 @@ function handleSocket(data) {
         console.warn(`${MODULE_ID} | Rejected declaration from ${sender?.name ?? data.userId} for ${combatant.name} (not owner)`);
         return;
       }
-      phaseEngine.recordDeclaration(data.combatantId, data.actionId);
+      await phaseEngine.recordDeclaration(data.combatantId, data.actionId);
     }
 
     if ( data.type === NETWORK.TYPES.INITIATIVE_RESULT ) {
-      phaseEngine.receiveInitiativeResult(data);
+      await phaseEngine.receiveInitiativeResult(data);
     }
     return;
   }

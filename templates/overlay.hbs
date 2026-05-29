@@ -214,4 +214,10 @@
   </div>
   {{/if}}{{/if}}
 
+  {{#unless isGM}}{{#if combatStarted}}
+  <div class="osr-phase-overlay__controls osr-phase-overlay__controls--player">
+    <span class="osr-phase-overlay__round">{{localize 'OSRPHASE.Overlay.Round'}} {{round}}</span>
+  </div>
+  {{/if}}{{/unless}}
+
 </section>

@@ -69,6 +69,11 @@ const _groupInitPromises = new Map();
  * @param {() => PhaseOverlay} getOverlay Lazy accessor — the overlay singleton is constructed in init
  *   but should not be referenced before that has run.
  */
+/** Bind the engine to `combat` unless it is already the bound combat. */
+function ensureBound(combat) {
+  if ( phaseEngine.combat !== combat ) phaseEngine.bind(combat);
+}
+
 export function registerCombatHooks(getOverlay) {
 
   Hooks.on("createCombatant", async (combatant, _options, _userId) => {
@@ -105,18 +110,18 @@ export function registerCombatHooks(getOverlay) {
   });
 
   Hooks.on("combatRound", async (combat, updateData, _updateOptions) => {
-    if ( phaseEngine.combat !== combat ) phaseEngine.bind(combat);
+    ensureBound(combat);
     if ( game.user.isGM ) await phaseEngine.onCombatRound(updateData?.round ?? combat.round);
     getOverlay().refresh();
   });
 
   Hooks.on("combatTurn", (combat, _updateData, _options) => {
-    if ( phaseEngine.combat !== combat ) phaseEngine.bind(combat);
+    ensureBound(combat);
     getOverlay().refresh();
   });
 
   Hooks.on("combatTurnChange", (combat, _prior, _current) => {
-    if ( phaseEngine.combat !== combat ) phaseEngine.bind(combat);
+    ensureBound(combat);
     getOverlay().refresh();
   });
 

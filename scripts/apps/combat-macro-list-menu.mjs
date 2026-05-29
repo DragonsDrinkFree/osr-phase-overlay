@@ -1,4 +1,5 @@
 import { MODULE_ID, SETTINGS } from "../const.mjs";
+import { flattenPhaseNodes } from "../engine/chain-utils.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -181,14 +182,7 @@ export class CombatMacroListMenu extends HandlebarsApplicationMixin(ApplicationV
   #getPhaseNodes() {
     try {
       const chain = game.settings.get(MODULE_ID, SETTINGS.PHASE_CHAIN);
-      const nodes = [];
-      for ( const node of chain ?? [] ) {
-        if ( node.type !== "group" ) nodes.push({ id: node.id, label: node.label });
-        for ( const child of node.children ?? [] ) {
-          if ( child.type !== "group" ) nodes.push({ id: child.id, label: child.label });
-        }
-      }
-      return nodes;
+      return flattenPhaseNodes(chain).map(n => ({ id: n.id, label: n.label }));
     } catch ( _err ) { return []; }
   }
 

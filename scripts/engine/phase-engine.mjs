@@ -244,11 +244,30 @@ export class PhaseEngine {
       } else if ( gmAutoRoll ) {
         await this.#rollSingleGroup(group, state.initiativeRollBuffer, formula);
       } else {
-        const value = await this.#promptGMToRoll(group, formula);
-        if ( value != null ) {
-          state.initiativeRollBuffer[group.id] = value;
-          await group.update({ initiative: value });
-        }
+        // Add to pending BEFORE opening the dialog. If a player result arrives via socket
+        // while the GM is being prompted, receiveInitiativeResult will see this group still
+        // pending and won't call #finalizeInitiativeOrder prematurely.
+        state.pendingInitiativeGroups.push(group.id);
+        const groupId = group.id;
+        this.#promptGMToRoll(group, formula).then(async value => {
+          // Read state fresh from the flag — it may have been updated by player rolls
+          // that arrived while the GM was being prompted.
+          const st = this.state;
+          if ( !st || !this.#combat ) return;
+          if ( value != null ) {
+            st.initiativeRollBuffer ??= {};
+            st.initiativeRollBuffer[groupId] = value;
+            await group.update({ initiative: value });
+          }
+          // Remove from pending whether the GM rolled or dismissed the dialog.
+          st.pendingInitiativeGroups = (st.pendingInitiativeGroups ?? []).filter(id => id !== groupId);
+          if ( st.pendingInitiativeGroups.length === 0 ) {
+            await this.#finalizeInitiativeOrder(st);
+          } else {
+            await setEngineState(this.#combat, st);
+            this.#emit();
+          }
+        });
       }
     }
 
