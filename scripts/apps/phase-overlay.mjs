@@ -46,13 +46,15 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
   async _prepareContext(_options) {
     const combat = phaseEngine.combat;
     const state = phaseEngine.state;
-    const expansion = state?.expansion ?? [];
+    const expansion = phaseEngine.expansion;
     const stepIndex = state?.stepIndex ?? 0;
     const declarations = state?.declarations ?? {};
     const initiativeOrder = state?.initiativeOrder ?? [];
 
     const chain = phaseEngine.chain;
-    const items = this.#buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations, chain);
+    const interruptablesByPhase = this.#computeInterruptablesByPhase(
+      chain, declarations, state?.interrupts ?? {}, combat);
+    const items = this.#buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations, interruptablesByPhase);
 
     const currentStep = expansion[stepIndex] ?? null;
     const currentPhaseId = currentStep?.nodeId ?? null;
@@ -79,7 +81,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
    * Shows all steps in expansion order. Group-scoped steps are hidden until
    * initiative is rolled. Skipped future steps are always hidden.
    */
-  #buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations, chain) {
+  #buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations, interruptablesByPhase) {
     const items = [];
 
     // Exclude empty groups from display — they appear in the assign dropdown but nowhere else.
@@ -112,7 +114,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
           ? this.#computeInitiativeResults(combat, state) : null,
         isDeclarationInteractive: step.type === PHASE_TYPES.DECLARATION && status === "current",
         interruptables: status !== "past"
-          ? this.#computeInterruptables(step, chain, declarations, state?.interrupts ?? {}, combat) : []
+          ? (interruptablesByPhase.get(step.nodeId) ?? []) : []
       });
     };
 
@@ -203,15 +205,21 @@ return order
     return list;
   }
 
-  #computeInterruptables(step, chain, declarations, interrupts, combat) {
-    if ( !combat || !step?.nodeId ) return [];
-    const results = [];
+  /**
+   * Build a Map of unlocksPhase nodeId → combatants with interruptable declarations
+   * resolving in that phase. Computed once per render instead of once per visible step.
+   */
+  #computeInterruptablesByPhase(chain, declarations, interrupts, combat) {
+    const byPhase = new Map();
+    if ( !combat ) return byPhase;
     for ( const action of collectDeclarationActions(chain) ) {
-      if ( !action.interruptable || action.unlocksPhase !== step.nodeId ) continue;
+      if ( !action.interruptable || !action.unlocksPhase ) continue;
       for ( const combatant of combat.combatants ) {
         const declared = declarations[combatant.id];
         if ( Array.isArray(declared) && declared.includes(action.id) ) {
-          results.push({
+          let list = byPhase.get(action.unlocksPhase);
+          if ( !list ) byPhase.set(action.unlocksPhase, list = []);
+          list.push({
             id:          combatant.id,
             name:        combatant.name,
             interrupted: !!interrupts[combatant.id]
@@ -219,7 +227,7 @@ return order
         }
       }
     }
-    return results;
+    return byPhase;
   }
 
   #buildMacroList(currentPhaseId) {
@@ -301,10 +309,17 @@ return order
     this.element.hidden = !visible;
   }
 
+  /** @type {Function} Debounced so bursts of hook-driven refreshes collapse into one render. */
+  #debouncedRefresh = foundry.utils.debounce(() => this.#doRefresh(), 50);
+
   /**
    * Re-render and refresh visibility. Safe to call when the application has never rendered.
    */
   refresh() {
+    this.#debouncedRefresh();
+  }
+
+  #doRefresh() {
     if ( this.rendered ) {
       this.render();
     } else if ( phaseEngine.combat ) {

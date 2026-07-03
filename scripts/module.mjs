@@ -40,12 +40,14 @@ Hooks.once("init", () => {
 Hooks.once("ready", async () => {
   game.socket.on(NETWORK.CHANNEL, handleSocket);
 
-  Hooks.on(HOOKS.STATE_CHANGED, (engine) => {
-    refreshHighlights(engine.chain, engine.state, engine.combat);
-  });
+  // Debounced, and reads the engine fresh at fire time so a burst of state
+  // changes results in one recompute against the latest state.
+  const debouncedHighlights = foundry.utils.debounce(
+    () => refreshHighlights(phaseEngine.chain, phaseEngine.state, phaseEngine.combat, phaseEngine.expansion), 50);
+  Hooks.on(HOOKS.STATE_CHANGED, debouncedHighlights);
 
   Hooks.on("canvasReady", () => {
-    if ( phaseEngine.state ) refreshHighlights(phaseEngine.chain, phaseEngine.state, phaseEngine.combat);
+    if ( phaseEngine.state ) refreshHighlights(phaseEngine.chain, phaseEngine.state, phaseEngine.combat, phaseEngine.expansion);
   });
 
   const combat = game.combat;
@@ -112,6 +114,7 @@ function registerSettings() {
     type: Array,
     default: foundry.utils.deepClone(DEFAULT_BX_CHAIN),
     onChange: async () => {
+      phaseEngine.invalidateChain();
       if ( phaseEngine.combat && game.user.isGM ) await phaseEngine.rebuildExpansion();
       overlay?.refresh();
     }

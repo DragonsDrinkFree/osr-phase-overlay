@@ -117,7 +117,6 @@ export function registerCombatHooks(getOverlay) {
 
   Hooks.on("combatTurn", (combat, _updateData, _options) => {
     ensureBound(combat);
-    getOverlay().refresh();
   });
 
   Hooks.on("combatTurnChange", (combat, _prior, _current) => {
@@ -131,17 +130,16 @@ export function registerCombatHooks(getOverlay) {
     getOverlay().refresh(); // update dropdown when a new combat is added
   });
 
-  Hooks.on("updateCombat", (combat, changes, _options, _userId) => {
+  Hooks.on("updateCombat", (combat, changes, _options, userId) => {
     // Don't let a different combat's update hijack the engine binding —
     // the user may be deliberately viewing a specific combat.
     if ( phaseEngine.combat && phaseEngine.combat !== combat ) return;
     if ( !phaseEngine.combat ) phaseEngine.bind(combat);
     const ourFlagChanged = foundry.utils.hasProperty(changes, `flags.${MODULE_ID}`);
-    if ( ourFlagChanged ) {
-      getOverlay().refresh();
+    if ( ourFlagChanged && userId !== game.user.id ) {
       // Bridge cross-client state changes into the local STATE_CHANGED hook so
-      // listeners (declarations flow, etc.) react on player clients too. The engine
-      // itself only emits STATE_CHANGED on whichever client mutated the flag.
+      // listeners (overlay, declarations flow, etc.) react on player clients too.
+      // The mutating client is excluded — its engine already emitted STATE_CHANGED.
       Hooks.callAll(HOOKS.STATE_CHANGED, phaseEngine);
     }
   });

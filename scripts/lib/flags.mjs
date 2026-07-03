@@ -19,6 +19,10 @@ export function getEngineState(combat) {
  */
 export async function setEngineState(combat, state) {
   if ( !combat ) return;
+  // Never persist derived data — the expansion is recomputed locally on every
+  // client (phaseEngine.expansion). Also strips both fields from pre-0.9 flags.
+  delete state.expansion;
+  delete state.history;
   await combat.update({
     flags: {
       [MODULE_ID]: {

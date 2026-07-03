@@ -701,7 +701,7 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       try { parsed = JSON.parse(await file.text()); }
       catch { this.#notifyImportError(); return; }
       this.#applyImportedChain(parsed);
-    });
+    }, { once: true });
     input.click();
   }
 

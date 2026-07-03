@@ -39,6 +39,13 @@ export class OSRCombatTracker extends CombatTracker {
   /** @type {string|null} Combatant id whose token is currently highlighted on the canvas */
   #highlightedCombatantId = null;
 
+  /** Thumbnail cache — combatantId → { img, thumb }. Avoids re-generating video
+   *  thumbnails on every STATE_CHANGED re-render; invalidated when the source img changes. */
+  #thumbCache = new Map();
+
+  /** @type {string|null} Combat id the thumbnail cache was built against */
+  #thumbCacheCombatId = null;
+
   /* -------------------------------------------- */
   /*  Context Preparation                         */
   /* -------------------------------------------- */
@@ -56,6 +63,11 @@ export class OSRCombatTracker extends CombatTracker {
     context.hasCombat = !!combat;
 
     if ( !combat ) return;
+
+    if ( this.#thumbCacheCombatId !== combat.id ) {
+      this.#thumbCache.clear();
+      this.#thumbCacheCombatId = combat.id;
+    }
 
     // Phase info from engine
     const isBound = phaseEngine.combat === combat;
@@ -102,9 +114,18 @@ export class OSRCombatTracker extends CombatTracker {
     );
   }
 
+  async #getThumbnail(combatant) {
+    const source = combatant._source.img ?? combatant.img;
+    const hit = this.#thumbCache.get(combatant.id);
+    if ( hit?.img === source ) return hit.thumb;
+    const thumb = await this._getCombatantThumbnail(combatant);
+    this.#thumbCache.set(combatant.id, { img: source, thumb });
+    return thumb;
+  }
+
   async #prepareCombatantShape(combatant, declarations, isDeclarationPhase) {
     const { id, name, isDefeated, hidden, isOwner } = combatant;
-    const img = await this._getCombatantThumbnail(combatant);
+    const img = await this.#getThumbnail(combatant);
     const hasDeclared = id in declarations;
     const isPC = !!combatant.actor?.hasPlayerOwner;
     const groupColor = combatant._source.group
@@ -280,6 +301,8 @@ export class OSRCombatTracker extends CombatTracker {
     this.#pickerAbort = null;
     for ( const dropdown of this.#pickerDropdowns.values() ) dropdown.remove();
     this.#pickerDropdowns.clear();
+    this.#thumbCache.clear();
+    this.#thumbCacheCombatId = null;
     super._onClose(options);
   }
 

@@ -10,7 +10,9 @@ let playerDialog = null;
 let gmDialog = null;
 
 export function registerDeclarationFlow() {
-  Hooks.on(HOOKS.STATE_CHANGED, () => maybeOpenDialogs());
+  // Debounced — maybeOpenDialogs is idempotent and reads fresh state at call time,
+  // so a burst of state changes collapses into a single dialog-management pass.
+  Hooks.on(HOOKS.STATE_CHANGED, foundry.utils.debounce(() => maybeOpenDialogs(), 50));
 
   // Force-clear leftover dialog references at every round transition. The engine
   // already wipes state.declarations in onCombatRound, but defensively dropping any

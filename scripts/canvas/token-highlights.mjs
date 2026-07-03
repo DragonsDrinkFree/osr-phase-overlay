@@ -7,14 +7,14 @@ const HIGHLIGHT_NAME = "__osr_hl__";
  * then apply or remove PIXI ring graphics on each canvas token.
  * Safe to call when canvas is not ready — exits immediately.
  */
-export function refreshHighlights(chain, state, combat) {
+export function refreshHighlights(chain, state, combat, expansion) {
   if ( !canvas?.tokens?.placeables ) return;
   if ( !state || !combat ) {
     clearAllHighlights();
     return;
   }
 
-  const map = computeHighlightMap(chain, state, combat);
+  const map = computeHighlightMap(chain, state, combat, expansion ?? []);
 
   for ( const token of canvas.tokens.placeables ) {
     const combatantId = token.document?.combatant?.id;
@@ -39,16 +39,17 @@ export function clearAllHighlights() {
  *
  * "Before" wins over "after" when both apply to the same combatant.
  */
-function computeHighlightMap(chain, state, combat) {
+function computeHighlightMap(chain, state, combat, expansion) {
   const map = new Map();
-  if ( !state?.declarations || !state?.expansion ) return map;
+  if ( !state?.declarations || !expansion.length ) return map;
 
   const stepIndex = state.stepIndex ?? 0;
 
-  // Collect all action definitions from the chain's declaration node(s).
+  // Collect all action definitions from the chain's declaration node(s), indexed by id.
   const actionDefs = collectDeclarationActions(chain);
 
   if ( !actionDefs.length ) return map;
+  const actionsById = new Map(actionDefs.map(a => [a.id, a]));
 
   const initiativeRolled = (state.initiativeOrder?.length ?? 0) > 0;
 
@@ -58,16 +59,21 @@ function computeHighlightMap(chain, state, combat) {
     return c?.group?.id ?? c?.group ?? null;
   };
 
-  // Index of the expansion step that resolves `phaseId` for the combatant's group.
-  // Group-scoped phases appear once per group (matched via contextGroupId); global
-  // phases appear once with contextGroupId === null. This is what keeps a hostile
-  // caster's highlight tied to the hostile group's magic phase rather than the first
-  // group's, regardless of initiative order.
+  // Pre-index the expansion once: nodeId → occurrences in step order. Group-scoped
+  // phases appear once per group (matched via contextGroupId); global phases appear
+  // once with contextGroupId === null. This is what keeps a hostile caster's highlight
+  // tied to the hostile group's magic phase rather than the first group's, regardless
+  // of initiative order.
+  const occurrencesByNode = new Map();
+  for ( let i = 0; i < expansion.length; i++ ) {
+    const step = expansion[i];
+    let list = occurrencesByNode.get(step.nodeId);
+    if ( !list ) occurrencesByNode.set(step.nodeId, list = []);
+    list.push({ index: i, contextGroupId: step.contextGroupId });
+  }
   const resolvingIndexFor = (phaseId, groupId) => {
-    for ( let i = 0; i < state.expansion.length; i++ ) {
-      const step = state.expansion[i];
-      if ( step.nodeId !== phaseId ) continue;
-      if ( step.contextGroupId == null || step.contextGroupId === groupId ) return i;
+    for ( const occ of occurrencesByNode.get(phaseId) ?? [] ) {
+      if ( occ.contextGroupId == null || occ.contextGroupId === groupId ) return occ.index;
     }
     return -1;
   };
@@ -76,7 +82,7 @@ function computeHighlightMap(chain, state, combat) {
     if ( !Array.isArray(actionIds) ) continue;
     const groupId = groupIdOf(combatantId);
     for ( const actionId of actionIds ) {
-      const action = actionDefs.find(a => a.id === actionId);
+      const action = actionsById.get(actionId);
       if ( !action || !action.unlocksPhase ) continue;
 
       const resolvingStepIdx = resolvingIndexFor(action.unlocksPhase, groupId);
@@ -103,13 +109,18 @@ function computeHighlightMap(chain, state, combat) {
 }
 
 function applyHighlight(token, hexColor) {
+  const r = Math.max(token.w, token.h) / 2 + 6;
+  // Skip the destroy/recreate churn when the existing ring already matches.
+  const existing = token.getChildByName?.(HIGHLIGHT_NAME);
+  if ( existing && existing._osrColor === hexColor && existing._osrRadius === r ) return;
   removeHighlight(token);
   const g = new PIXI.Graphics();
   const color = foundry.utils.Color.from(hexColor).valueOf();
   g.lineStyle(3, color, 0.85);
-  const r = Math.max(token.w, token.h) / 2 + 6;
   g.drawCircle(token.w / 2, token.h / 2, r);
   g.name = HIGHLIGHT_NAME;
+  g._osrColor = hexColor;
+  g._osrRadius = r;
   token.addChild(g);
 }
 

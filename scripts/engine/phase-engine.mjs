@@ -12,6 +12,13 @@ export class PhaseEngine {
   #rollingInitiative = false;
   get isRollingInitiative() { return this.#rollingInitiative; }
 
+  /** Memoized expansion — recomputed only when an expandChain input actually changes. */
+  #expansionCache = { key: null, value: [] };
+
+  /** Bumped when the phase-chain setting changes so the expansion memo invalidates. */
+  #chainRev = 0;
+  invalidateChain() { this.#chainRev++; }
+
   bind(combat) { this.#combat = combat ?? null; }
   unbind()     { this.#combat = null; }
 
@@ -28,6 +35,35 @@ export class PhaseEngine {
   get state() { return getEngineState(this.#combat); }
 
   /**
+   * The current round's flat step list, computed locally on every client from the
+   * chain, initiative order, declarations, and group membership. Never persisted —
+   * the memo key covers every input expandChain reads, so a stale value is impossible.
+   */
+  get expansion() { return this.#expansionFor(this.state); }
+
+  #expansionFor(state) {
+    if ( !this.#combat || !state ) return [];
+    const key = this.#expansionKey(state);
+    if ( this.#expansionCache.key !== key ) {
+      this.#expansionCache = { key, value: expandChain(this.chain, this.#combat, state) };
+    }
+    return this.#expansionCache.value;
+  }
+
+  #expansionKey(state) {
+    const combat = this.#combat;
+    const groupsSig = combat.combatants.map(c => `${c.id}:${c._source.group ?? ""}`).join("|")
+      + "§" + Array.from(combat.groups?.keys() ?? []).join("|");
+    return [
+      combat.id,
+      this.#chainRev,
+      JSON.stringify(state.initiativeOrder ?? []),
+      JSON.stringify(state.declarations ?? {}),
+      groupsSig
+    ].join("¤");
+  }
+
+  /**
    * Switch the engine to a different combat, initialising state if necessary.
    * Emits STATE_CHANGED so the overlay and any other listeners refresh.
    * Safe to call for both GMs and players; non-GMs skip the write path.
@@ -37,74 +73,88 @@ export class PhaseEngine {
     if ( !combat ) { this.#emit(); return; }
     if ( !game.user.isGM ) { this.#emit(); return; }
     if ( !combat.started ) { this.#emit(); return; }
-    if ( !this.state ) {
-      await setEngineState(combat, this.#makeInitialState(combat));
-    }
-    await this.rebuildExpansion(); // emits STATE_CHANGED at the end
+    await this.initializeForCombat(combat); // single write + emit
   }
 
   async initializeForCombat(combat) {
     this.bind(combat);
-    if ( !getEngineState(combat) ) {
-      await setEngineState(combat, this.#makeInitialState(combat));
-    }
-    await this.rebuildExpansion();
+    // Initial state and step-index clamp are folded into one flag write so
+    // combat start produces a single STATE_CHANGED instead of a double burst.
+    const existing = getEngineState(combat);
+    const state = existing ?? this.#makeInitialState(combat);
+    const changed = this.#clampStepIndex(state);
+    if ( !existing || changed ) await setEngineState(combat, state);
+    this.#emit();
   }
 
   #makeInitialState(combat) {
     return {
       round: combat?.round ?? 1,
       stepIndex: 0,
-      expansion: [],
       declarations: {},
       interrupts: {},
       initiativeOrder: [],
-      lastInitiativeRollers: {},
-      history: []
+      lastInitiativeRollers: {}
     };
   }
 
+  /**
+   * Re-validate the step index against a freshly computed expansion.
+   * The expansion itself is never persisted — a flag write only happens when
+   * the step index actually had to move (e.g. a group edit shrank the round).
+   */
   async rebuildExpansion() {
     if ( !this.#combat ) return;
-    const state = this.state ?? this.#makeInitialState(this.#combat);
-    state.expansion = expandChain(this.chain, this.#combat, state);
-    if ( state.stepIndex >= state.expansion.length ) {
-      state.stepIndex = Math.max(0, state.expansion.length - 1);
+    const state = this.state;
+    if ( !state ) { await this.initializeForCombat(this.#combat); return; }
+    const changed = this.#clampStepIndex(state);
+    if ( changed ) await setEngineState(this.#combat, state);
+    this.#emit();
+  }
+
+  /** Clamp/auto-advance the step index against the current expansion. Returns true if it moved. */
+  #clampStepIndex(state) {
+    const expansion = this.#expansionFor(state);
+    const before = state.stepIndex;
+    if ( state.stepIndex >= expansion.length ) {
+      state.stepIndex = Math.max(0, expansion.length - 1);
     }
     // Auto-advance past skipped steps if we happened to land on one
-    while ( state.expansion[state.stepIndex]?.skipped && state.stepIndex < state.expansion.length - 1 ) {
+    while ( expansion[state.stepIndex]?.skipped && state.stepIndex < expansion.length - 1 ) {
       state.stepIndex++;
     }
-    await setEngineState(this.#combat, state);
-    this.#emit();
+    return state.stepIndex !== before;
   }
 
   current() {
     const state = this.state;
-    if ( !state || !state.expansion?.length ) return null;
-    return state.expansion[state.stepIndex] ?? null;
+    const expansion = this.#expansionFor(state);
+    if ( !expansion.length ) return null;
+    return expansion[state.stepIndex] ?? null;
   }
 
   peek(n) {
     const state = this.state;
-    if ( !state || !state.expansion?.length ) return [];
+    const expansion = this.#expansionFor(state);
+    if ( !expansion.length ) return [];
     const from = state.stepIndex + 1;
-    return state.expansion.slice(from, from + Math.max(0, n|0));
+    return expansion.slice(from, from + Math.max(0, n|0));
   }
 
   async advance() {
     if ( !game.user.isGM || !this.#combat ) return;
     const state = this.state;
     if ( !state ) return;
+    let expansion = this.#expansionFor(state);
     let idx = state.stepIndex + 1;
-    while ( idx < state.expansion.length && state.expansion[idx]?.skipped ) idx++;
-    if ( idx >= state.expansion.length ) {
+    while ( idx < expansion.length && expansion[idx]?.skipped ) idx++;
+    if ( idx >= expansion.length ) {
       if ( typeof this.#combat.nextRound === "function" ) await this.#combat.nextRound();
       return;
     }
     state.stepIndex = idx;
 
-    if ( state.expansion[idx]?.type === PHASE_TYPES.INITIATIVE ) {
+    if ( expansion[idx]?.type === PHASE_TYPES.INITIATIVE ) {
       const mode = game.settings.get(MODULE_ID, SETTINGS.INITIATIVE_MODE);
       if ( mode === "random-pool" ) {
         // Starts async rolling; saves state + emits internally; may return before all rolls are in.
@@ -113,11 +163,11 @@ export class PhaseEngine {
       }
       // automatic (default): roll all groups immediately and advance
       await this.#rollInitiativeInto(state);
-      state.expansion = expandChain(this.chain, this.#combat, state);
+      expansion = this.#expansionFor(state); // initiativeOrder changed — recompute
       let nextIdx = idx + 1;
-      while ( nextIdx < state.expansion.length && state.expansion[nextIdx]?.skipped ) nextIdx++;
-      state.stepIndex = nextIdx < state.expansion.length ? nextIdx
-        : Math.max(0, state.expansion.length - 1);
+      while ( nextIdx < expansion.length && expansion[nextIdx]?.skipped ) nextIdx++;
+      state.stepIndex = nextIdx < expansion.length ? nextIdx
+        : Math.max(0, expansion.length - 1);
     }
 
     await setEngineState(this.#combat, state);
@@ -128,8 +178,9 @@ export class PhaseEngine {
     if ( !game.user.isGM || !this.#combat ) return;
     const state = this.state;
     if ( !state ) return;
+    const expansion = this.#expansionFor(state);
     let idx = state.stepIndex - 1;
-    while ( idx >= 0 && state.expansion[idx]?.skipped ) idx--;
+    while ( idx >= 0 && expansion[idx]?.skipped ) idx--;
     if ( idx < 0 ) return;
     state.stepIndex = idx;
     await setEngineState(this.#combat, state);
@@ -145,7 +196,6 @@ export class PhaseEngine {
     if ( !game.user.isGM || !this.#combat ) return;
     const state = this.state ?? this.#makeInitialState(this.#combat);
     state.declarations[combatantId] = actionId != null ? [actionId] : [];
-    state.expansion = expandChain(this.chain, this.#combat, state);
     await setEngineState(this.#combat, state);
     this.#emit();
     Hooks.callAll(HOOKS.DECLARATION, { combatantId, actionId, engine: this });
@@ -159,7 +209,6 @@ export class PhaseEngine {
     const arr = state.declarations[combatantId];
     if ( !Array.isArray(arr) ) return;
     state.declarations[combatantId] = arr.filter(a => a !== actionId);
-    state.expansion = expandChain(this.chain, this.#combat, state);
     await setEngineState(this.#combat, state);
     this.#emit();
   }
@@ -179,7 +228,6 @@ export class PhaseEngine {
     if ( !game.user.isGM || !this.#combat ) return;
     const state = this.state ?? this.#makeInitialState(this.#combat);
     await this.#rollInitiativeInto(state);
-    state.expansion = expandChain(this.chain, this.#combat, state);
     await setEngineState(this.#combat, state);
     this.#emit();
   }
@@ -200,14 +248,20 @@ export class PhaseEngine {
 
     state.initiativeRollBuffer ??= {};
     state.initiativeRollBuffer[groupId] = value;
-    await group.update({ initiative: value });
+    this.#rollingInitiative = true;
+    try {
+      await group.update({ initiative: value });
+    } finally {
+      this.#rollingInitiative = false;
+    }
 
     state.pendingInitiativeGroups = (state.pendingInitiativeGroups ?? []).filter(id => id !== groupId);
-    await setEngineState(this.#combat, state);
-    this.#emit();
-
     if ( state.pendingInitiativeGroups.length === 0 ) {
+      // Terminal roll — finalize writes and emits; skip the intermediate write.
       await this.#finalizeInitiativeOrder(state);
+    } else {
+      await setEngineState(this.#combat, state);
+      this.#emit();
     }
   }
 
@@ -257,7 +311,12 @@ export class PhaseEngine {
           if ( value != null ) {
             st.initiativeRollBuffer ??= {};
             st.initiativeRollBuffer[groupId] = value;
-            await group.update({ initiative: value });
+            this.#rollingInitiative = true;
+            try {
+              await group.update({ initiative: value });
+            } finally {
+              this.#rollingInitiative = false;
+            }
           }
           // Remove from pending whether the GM rolled or dismissed the dialog.
           st.pendingInitiativeGroups = (st.pendingInitiativeGroups ?? []).filter(id => id !== groupId);
@@ -291,11 +350,11 @@ export class PhaseEngine {
     state.pendingInitiativeGroups = [];
     state.initiativeRollBuffer = {};
 
-    state.expansion = expandChain(this.chain, this.#combat, state);
+    const expansion = this.#expansionFor(state);
     let nextIdx = state.stepIndex + 1;
-    while ( nextIdx < state.expansion.length && state.expansion[nextIdx]?.skipped ) nextIdx++;
-    state.stepIndex = nextIdx < state.expansion.length ? nextIdx
-      : Math.max(0, state.expansion.length - 1);
+    while ( nextIdx < expansion.length && expansion[nextIdx]?.skipped ) nextIdx++;
+    state.stepIndex = nextIdx < expansion.length ? nextIdx
+      : Math.max(0, expansion.length - 1);
 
     await setEngineState(this.#combat, state);
     this.#emit();
@@ -369,20 +428,26 @@ export class PhaseEngine {
       return;
     }
 
+    // Evaluate all rolls first, then persist in one batched group update and one
+    // batched chat-message create — 2 server round-trips instead of 2 per group.
     const rolls = [];
+    const messages = [];
+    for ( const g of groups ) {
+      const roll = await new Roll(formula).evaluate();
+      rolls.push({ groupId: g.id, value: roll.total });
+      messages.push(await roll.toMessage({
+        flavor: game.i18n.format("OSRPHASE.Tracker.InitiativeRoll", { name: g.name })
+      }, { create: false }));
+    }
+
     this.#rollingInitiative = true;
     try {
-      for ( const g of groups ) {
-        const roll = await new Roll(formula).evaluate();
-        rolls.push({ groupId: g.id, value: roll.total });
-        await g.update({ initiative: roll.total });
-        await roll.toMessage({
-          flavor: game.i18n.format("OSRPHASE.Tracker.InitiativeRoll", { name: g.name })
-        });
-      }
+      await this.#combat.updateEmbeddedDocuments("CombatantGroup",
+        rolls.map(r => ({ _id: r.groupId, initiative: r.value })));
     } finally {
       this.#rollingInitiative = false;
     }
+    await ChatMessage.implementation.create(messages);
 
     rolls.sort((a, b) => sortDesc ? b.value - a.value : a.value - b.value);
     state.initiativeOrder = rolls.map(r => r.groupId);
@@ -391,14 +456,11 @@ export class PhaseEngine {
   async onCombatRound(newRound) {
     if ( !game.user.isGM || !this.#combat ) return;
     const state = this.state ?? this.#makeInitialState(this.#combat);
-    state.history.push({ round: state.round, declarations: state.declarations });
-    if ( state.history.length > 10 ) state.history.shift();
     state.round = newRound ?? this.#combat.round ?? state.round + 1;
     state.stepIndex = 0;
     state.declarations = {};
     state.interrupts = {};
     state.initiativeOrder = [];
-    state.expansion = expandChain(this.chain, this.#combat, state);
     await setEngineState(this.#combat, state);
     this.#emit();
   }

@@ -9,6 +9,9 @@ export class GMDeclarationDialog extends HandlebarsApplicationMixin(ApplicationV
   /** @type {string|null} Combatant id whose token is currently highlighted on the canvas */
   #highlightedId = null;
 
+  /** @type {AbortController|null} Cleans up row listeners on re-render/close */
+  #abortCtrl = null;
+
   static DEFAULT_OPTIONS = {
     id: "osr-gm-declaration-dialog",
     tag: "form",
@@ -77,10 +80,13 @@ export class GMDeclarationDialog extends HandlebarsApplicationMixin(ApplicationV
   /** @override */
   _onRender(context, options) {
     super._onRender?.(context, options);
+    this.#abortCtrl?.abort();
+    this.#abortCtrl = new AbortController();
+    const { signal } = this.#abortCtrl;
     for ( const row of this.element.querySelectorAll(".gm-decl__row[data-combatant-id]") ) {
       const id = row.dataset.combatantId;
-      row.addEventListener("mouseenter", () => this.#setTokenHighlight(id, true));
-      row.addEventListener("mouseleave", () => this.#setTokenHighlight(id, false));
+      row.addEventListener("mouseenter", () => this.#setTokenHighlight(id, true), { signal });
+      row.addEventListener("mouseleave", () => this.#setTokenHighlight(id, false), { signal });
       row.addEventListener("click", e => {
         if ( e.target.closest("select, button") ) return;
         const tokenId = phaseEngine.combat?.combatants.get(id)?.token?.id;
@@ -88,12 +94,14 @@ export class GMDeclarationDialog extends HandlebarsApplicationMixin(ApplicationV
         if ( !token ) return;
         token.control({ releaseOthers: true });
         canvas.animatePan(token.center);
-      });
+      }, { signal });
     }
   }
 
   /** @override */
   _onClose(options) {
+    this.#abortCtrl?.abort();
+    this.#abortCtrl = null;
     if ( this.#highlightedId ) {
       this.#setTokenHighlight(this.#highlightedId, false);
       this.#highlightedId = null;
