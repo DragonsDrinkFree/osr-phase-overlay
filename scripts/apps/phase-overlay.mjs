@@ -42,6 +42,15 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
   /** @type {AbortController|null} */
   #macroAbort = null;
 
+  /** @type {AbortController|null} */
+  #interruptAbort = null;
+
+  /** @type {boolean} Survives across the re-renders that setInterrupted triggers. */
+  #interruptDropdownOpen = false;
+
+  /** @type {string|null} Combatant id whose token is currently highlighted from the dropdown */
+  #highlightedInterruptId = null;
+
   /** @override */
   async _prepareContext(_options) {
     const combat = phaseEngine.combat;
@@ -52,9 +61,9 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     const initiativeOrder = state?.initiativeOrder ?? [];
 
     const chain = phaseEngine.chain;
-    const interruptablesByPhase = this.#computeInterruptablesByPhase(
-      chain, declarations, state?.interrupts ?? {}, combat);
-    const items = this.#buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations, interruptablesByPhase);
+    const interruptables = this.#computeInterruptables(
+      chain, declarations, state?.interrupts ?? {}, combat, expansion, stepIndex);
+    const items = this.#buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations);
 
     const currentStep = expansion[stepIndex] ?? null;
     const currentPhaseId = currentStep?.nodeId ?? null;
@@ -71,7 +80,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       canNextRound: !!combat,
       round:        combat?.round ?? 1,
       macros:       this.#buildMacroList(currentPhaseId),
-      currentPhaseName: currentStep ? game.i18n.localize(currentStep.label ?? "") : null
+      currentPhaseName: currentStep ? game.i18n.localize(currentStep.label ?? "") : null,
+      interruptables
     };
   }
 
@@ -81,7 +91,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
    * Shows all steps in expansion order. Group-scoped steps are hidden until
    * initiative is rolled. Skipped future steps are always hidden.
    */
-  #buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations, interruptablesByPhase) {
+  #buildWindowedView(expansion, stepIndex, initiativeOrder, state, combat, declarations) {
     const items = [];
 
     // Exclude empty groups from display — they appear in the assign dropdown but nowhere else.
@@ -112,9 +122,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
           ? this.#computeDeclarationStatus(combat, declarations) : null,
         initiativeResults: step.type === PHASE_TYPES.INITIATIVE
           ? this.#computeInitiativeResults(combat, state) : null,
-        isDeclarationInteractive: step.type === PHASE_TYPES.DECLARATION && status === "current",
-        interruptables: status !== "past"
-          ? (interruptablesByPhase.get(step.nodeId) ?? []) : []
+        isDeclarationInteractive: step.type === PHASE_TYPES.DECLARATION && status === "current"
       });
     };
 
@@ -206,28 +214,58 @@ return order
   }
 
   /**
-   * Build a Map of unlocksPhase nodeId → combatants with interruptable declarations
-   * resolving in that phase. Computed once per render instead of once per visible step.
+   * Build a flat, globally-scoped list of every currently-relevant interruptable
+   * declared action across the whole round (not tied to any one phase card). An
+   * entry is included if its resolving occurrence hasn't happened yet, or it's
+   * already interrupted (so the GM can still un-interrupt it after the fact).
    */
-  #computeInterruptablesByPhase(chain, declarations, interrupts, combat) {
-    const byPhase = new Map();
-    if ( !combat ) return byPhase;
+  #computeInterruptables(chain, declarations, interrupts, combat, expansion, stepIndex) {
+    const list = [];
+    if ( !combat ) return list;
+
+    const groupIdOf = combatantId => {
+      const c = combat.combatants?.get(combatantId);
+      return c?.group?.id ?? c?.group ?? null;
+    };
+
+    // Index expansion occurrences per node once, matching combatant group context
+    // (mirrors the resolving-index logic in canvas/token-highlights.mjs) so a phase
+    // that repeats per-group resolves against the correct occurrence for each combatant.
+    const occurrencesByNode = new Map();
+    for ( let i = 0; i < expansion.length; i++ ) {
+      const step = expansion[i];
+      let occ = occurrencesByNode.get(step.nodeId);
+      if ( !occ ) occurrencesByNode.set(step.nodeId, occ = []);
+      occ.push({ index: i, contextGroupId: step.contextGroupId });
+    }
+    const resolvingOccurrenceFor = (phaseId, groupId) => {
+      for ( const occ of occurrencesByNode.get(phaseId) ?? [] ) {
+        if ( occ.contextGroupId == null || occ.contextGroupId === groupId ) return occ;
+      }
+      return null;
+    };
+
     for ( const action of collectDeclarationActions(chain) ) {
       if ( !action.interruptable || !action.unlocksPhase ) continue;
       for ( const combatant of combat.combatants ) {
         const declared = declarations[combatant.id];
-        if ( Array.isArray(declared) && declared.includes(action.id) ) {
-          let list = byPhase.get(action.unlocksPhase);
-          if ( !list ) byPhase.set(action.unlocksPhase, list = []);
-          list.push({
-            id:          combatant.id,
-            name:        combatant.name,
-            interrupted: !!interrupts[combatant.id]
-          });
-        }
+        if ( !Array.isArray(declared) || !declared.includes(action.id) ) continue;
+
+        const occurrence = resolvingOccurrenceFor(action.unlocksPhase, groupIdOf(combatant.id));
+        if ( !occurrence ) continue;
+
+        const interrupted = !!interrupts[combatant.id];
+        if ( occurrence.index < stepIndex && !interrupted ) continue; // already resolved
+
+        list.push({
+          id: combatant.id,
+          name: combatant.name,
+          interrupted,
+          actionLabel: game.i18n.localize(action.label ?? "")
+        });
       }
     }
-    return byPhase;
+    return list;
   }
 
   #buildMacroList(currentPhaseId) {
@@ -257,6 +295,7 @@ return order
     }
     this.#applyVisibility();
     this.#wireMacroButton();
+    this.#wireInterruptButton();
   }
 
   #wireMacroButton() {
@@ -289,12 +328,75 @@ return order
     }, { signal });
   }
 
+  #wireInterruptButton() {
+    this.#interruptAbort?.abort();
+    this.#interruptAbort = new AbortController();
+    const { signal } = this.#interruptAbort;
+
+    const btn = this.element?.querySelector(".osr-phase-overlay__interrupt-badge");
+    const dropdown = this.element?.querySelector(".osr-phase-overlay__interrupt-dropdown");
+    if ( !btn || !dropdown ) { this.#interruptDropdownOpen = false; return; }
+
+    // Restore open state across the re-render that toggling an interrupt triggers
+    // (setInterrupted -> #emit -> STATE_CHANGED -> debounced app.render(), which
+    // rebuilds this markup from scratch with no is-open class).
+    if ( this.#interruptDropdownOpen ) {
+      dropdown.classList.add("is-open");
+      btn.classList.add("is-open");
+    }
+
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      const open = dropdown.classList.toggle("is-open");
+      btn.classList.toggle("is-open", open);
+      this.#interruptDropdownOpen = open;
+    }, { signal });
+
+    // Unlike the macro dropdown (which closes on item click), clicking a toggle-X
+    // should NOT close the dropdown — the GM may want to toggle several combatants
+    // in one interaction. toggleInterrupt is dispatched via ApplicationV2's own
+    // action system (not a listener we control here), so only close on clicks that
+    // are genuinely outside both the badge and the dropdown.
+    document.addEventListener("click", e => {
+      if ( btn.contains(e.target) || dropdown.contains(e.target) ) return;
+      dropdown.classList.remove("is-open");
+      btn.classList.remove("is-open");
+      this.#interruptDropdownOpen = false;
+    }, { signal });
+
+    for ( const row of dropdown.querySelectorAll(".osr-phase-overlay__interrupt-row") ) {
+      const id = row.dataset.combatantId;
+      row.addEventListener("mouseenter", e => this.#setInterruptTokenHover(id, true, e), { signal });
+      row.addEventListener("mouseleave", e => this.#setInterruptTokenHover(id, false, e), { signal });
+    }
+  }
+
+  /** Mirrors core CombatTracker's row-hover-highlights-token behavior for interrupt rows. */
+  #setInterruptTokenHover(combatantId, active, event) {
+    if ( active ) this.#highlightedInterruptId = combatantId;
+    else if ( this.#highlightedInterruptId === combatantId ) this.#highlightedInterruptId = null;
+
+    const token = phaseEngine.combat?.combatants.get(combatantId)?.token?.object;
+    if ( !token ) return;
+    if ( active ) {
+      if ( token.visible && token._canHover(game.user, event) ) token._onHoverIn(event, { hoverOutOthers: true });
+    } else {
+      token._onHoverOut(event);
+    }
+  }
+
   /** @override */
   _onClose(options) {
     unsubscribeRender(this.#stateChangedHookId);
     this.#stateChangedHookId = null;
     this.#macroAbort?.abort();
     this.#macroAbort = null;
+    this.#interruptAbort?.abort();
+    this.#interruptAbort = null;
+    this.#interruptDropdownOpen = false;
+    if ( this.#highlightedInterruptId ) {
+      this.#setInterruptTokenHover(this.#highlightedInterruptId, false, new Event("mouseleave"));
+    }
     super._onClose?.(options);
   }
 
