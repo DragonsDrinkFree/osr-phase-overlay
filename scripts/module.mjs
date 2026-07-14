@@ -1,4 +1,4 @@
-import { MODULE_ID, SETTINGS, NETWORK, HOOKS } from "./const.mjs";
+import { MODULE_ID, SETTINGS, NETWORK, HOOKS, DEFAULT_DOCK_STATE } from "./const.mjs";
 import { InitiativeRollDialog } from "./apps/initiative-roll-dialog.mjs";
 import { phaseEngine } from "./engine/phase-engine.mjs";
 import { DEFAULT_BX_CHAIN } from "./engine/default-chain.mjs";
@@ -9,6 +9,7 @@ import { DefaultGroupsMenu } from "./apps/default-groups-menu.mjs";
 import { OSRCombatTracker } from "./apps/osr-combat-tracker.mjs";
 import { GMDeclarationDialog } from "./apps/gm-declaration-dialog.mjs";
 import { CombatMacroListMenu } from "./apps/combat-macro-list-menu.mjs";
+import { ResetDockPositionMenu } from "./apps/reset-dock-position-menu.mjs";
 import { registerCombatHooks } from "./hooks/combat-hooks.mjs";
 import { registerDeclarationFlow } from "./player/declarations-flow.mjs";
 import { refreshHighlights, clearAllHighlights } from "./canvas/token-highlights.mjs";
@@ -200,5 +201,22 @@ function registerSettings() {
     icon:       "fa-solid fa-book-open",
     type:       CombatMacroListMenu,
     restricted: true
+  });
+
+  game.settings.register(MODULE_ID, SETTINGS.DOCK_STATE, {
+    scope:   "client",          // first client-scoped setting in this module — per-user, not synced
+    config:  false,
+    type:    Object,
+    default: foundry.utils.deepClone(DEFAULT_DOCK_STATE),
+    onChange: () => overlay?.refresh()
+  });
+
+  game.settings.registerMenu(MODULE_ID, SETTINGS.RESET_DOCK_MENU, {
+    name:       "OSRPHASE.Settings.ResetDockMenu.Name",
+    label:      "OSRPHASE.Settings.ResetDockMenu.Label",
+    hint:       "OSRPHASE.Settings.ResetDockMenu.Hint",
+    icon:       "fa-solid fa-anchor",
+    type:       ResetDockPositionMenu,
+    restricted: false
   });
 }

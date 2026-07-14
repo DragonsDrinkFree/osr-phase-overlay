@@ -122,100 +122,135 @@
   {{#if isGM}}{{#if hasCombat}}
   <div class="osr-phase-overlay__controls">
 
-    {{!-- Macro list button — always visible, pinned to far left --}}
-    <div class="osr-phase-overlay__macro-wrap">
-      <button type="button" class="osr-phase-overlay__macro-btn"
-              data-tooltip="{{localize 'OSRPHASE.MacroList.Title'}}">M</button>
-      <div class="osr-phase-overlay__macro-dropdown">
-        {{#if macros.phase.length}}
-        <p class="osr-phase-overlay__macro-section">{{currentPhaseName}}</p>
-        {{#each macros.phase as |m|}}
-        <button type="button" class="osr-phase-overlay__macro-item" data-macro-id="{{m.id}}">
-          {{#if m.img}}<img class="osr-phase-overlay__macro-img" src="{{m.img}}" alt="">{{/if}}
-          <span>{{m.name}}</span>
-        </button>
-        {{/each}}
-        {{/if}}
-        {{#if macros.global.length}}
-        <p class="osr-phase-overlay__macro-section">{{localize 'OSRPHASE.MacroList.Global'}}</p>
-        {{#each macros.global as |m|}}
-        <button type="button" class="osr-phase-overlay__macro-item" data-macro-id="{{m.id}}">
-          {{#if m.img}}<img class="osr-phase-overlay__macro-img" src="{{m.img}}" alt="">{{/if}}
-          <span>{{m.name}}</span>
-        </button>
-        {{/each}}
-        {{/if}}
-        {{#unless macros.phase.length}}{{#unless macros.global.length}}
-        <span class="osr-phase-overlay__macro-empty">{{localize 'OSRPHASE.MacroList.Empty'}}</span>
-        {{/unless}}{{/unless}}
-      </div>
+    {{!-- Round-counter row: Start/End pre-combat, or the prev/back/round/advance/next
+         arrow cluster once combat has started. In vertical mode this becomes its own
+         row (see .osr-phase-overlay--vertical); in horizontal mode this wrapper is
+         display:contents so it has zero effect on the existing single-row layout. --}}
+    <div class="osr-phase-overlay__controls-primary">
+      {{#unless combatStarted}}
+      <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--start"
+              data-action="startCombat">
+        <i class="fa-solid fa-play"></i> {{localize 'COMBAT.Begin'}}
+      </button>
+      {{else}}
+      <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--prev-round"
+              data-action="prevRound" data-tooltip="{{localize 'OSRPHASE.Overlay.PrevRound'}}"
+              {{#unless canPrevRound}}disabled{{/unless}}>
+        <i class="fa-solid fa-chevrons-left"></i>
+      </button>
+      <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--back"
+              data-action="back" data-tooltip="{{localize 'OSRPHASE.Overlay.Back'}}"
+              {{#unless canGoBack}}disabled{{/unless}}>
+        <i class="fa-solid fa-chevron-left"></i>
+      </button>
+
+      <span class="osr-phase-overlay__round">{{localize 'OSRPHASE.Overlay.Round'}} {{round}}</span>
+
+      <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--advance"
+              data-action="advance" data-tooltip="{{localize 'OSRPHASE.Overlay.Advance'}}"
+              {{#unless canAdvance}}disabled{{/unless}}>
+        <i class="fa-solid fa-chevron-right"></i>
+      </button>
+      <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--next-round"
+              data-action="nextRound" data-tooltip="{{localize 'OSRPHASE.Overlay.NextRound'}}"
+              {{#unless canNextRound}}disabled{{/unless}}>
+        <i class="fa-solid fa-chevrons-right"></i>
+      </button>
+      {{/unless}}
     </div>
 
-    {{#if interruptables.length}}
-    {{!-- Interruptable-declarations badge — only visible while something can be interrupted --}}
-    <div class="osr-phase-overlay__interrupt-wrap">
-      <button type="button" class="osr-phase-overlay__interrupt-badge"
-              data-tooltip="{{localize 'OSRPHASE.Overlay.InterruptBadgeTooltip'}}">I</button>
-      <div class="osr-phase-overlay__interrupt-dropdown">
-        <p class="osr-phase-overlay__macro-section">{{localize 'OSRPHASE.Overlay.InterruptHeader'}}</p>
-        {{#each interruptables as |c|}}
-        <div class="osr-phase-overlay__interrupt-row{{#if c.interrupted}} is-interrupted{{/if}}"
-             data-combatant-id="{{c.id}}">
-          <span class="osr-phase-overlay__interrupt-name">{{c.name}}:</span>
-          <span class="osr-phase-overlay__interrupt-action">{{c.actionLabel}}</span>
-          <button type="button" class="osr-phase-overlay__interrupt-btn"
-                  data-action="toggleInterrupt" data-combatant-id="{{c.id}}"
-                  data-tooltip="{{#if c.interrupted}}{{localize 'OSRPHASE.Overlay.UnInterrupt'}}{{else}}{{localize 'OSRPHASE.Overlay.Interrupt'}}{{/if}}">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
+    {{!-- Utility row: macro list, interrupts, End Combat, and the dock/anchor button.
+         Same display:contents treatment — horizontal mode is unaffected. Split into a
+         left sub-group (macro/interrupt) and a right sub-group (end/anchor) so vertical
+         mode can push them to opposite sides instead of clumping them all in the center. --}}
+    <div class="osr-phase-overlay__controls-secondary">
+
+      <div class="osr-phase-overlay__controls-secondary-left">
+        <div class="osr-phase-overlay__macro-wrap">
+          <button type="button" class="osr-phase-overlay__macro-btn"
+                  data-tooltip="{{localize 'OSRPHASE.MacroList.Title'}}">M</button>
+          <div class="osr-phase-overlay__macro-dropdown">
+            {{#if macros.phase.length}}
+            <p class="osr-phase-overlay__macro-section">{{currentPhaseName}}</p>
+            {{#each macros.phase as |m|}}
+            <button type="button" class="osr-phase-overlay__macro-item" data-macro-id="{{m.id}}">
+              {{#if m.img}}<img class="osr-phase-overlay__macro-img" src="{{m.img}}" alt="">{{/if}}
+              <span>{{m.name}}</span>
+            </button>
+            {{/each}}
+            {{/if}}
+            {{#if macros.global.length}}
+            <p class="osr-phase-overlay__macro-section">{{localize 'OSRPHASE.MacroList.Global'}}</p>
+            {{#each macros.global as |m|}}
+            <button type="button" class="osr-phase-overlay__macro-item" data-macro-id="{{m.id}}">
+              {{#if m.img}}<img class="osr-phase-overlay__macro-img" src="{{m.img}}" alt="">{{/if}}
+              <span>{{m.name}}</span>
+            </button>
+            {{/each}}
+            {{/if}}
+            {{#unless macros.phase.length}}{{#unless macros.global.length}}
+            <span class="osr-phase-overlay__macro-empty">{{localize 'OSRPHASE.MacroList.Empty'}}</span>
+            {{/unless}}{{/unless}}
+          </div>
         </div>
-        {{/each}}
+
+        {{#if interruptables.length}}
+        <div class="osr-phase-overlay__interrupt-wrap">
+          <button type="button" class="osr-phase-overlay__interrupt-badge"
+                  data-tooltip="{{localize 'OSRPHASE.Overlay.InterruptBadgeTooltip'}}">I</button>
+          <div class="osr-phase-overlay__interrupt-dropdown">
+            <p class="osr-phase-overlay__macro-section">{{localize 'OSRPHASE.Overlay.InterruptHeader'}}</p>
+            {{#each interruptables as |c|}}
+            <div class="osr-phase-overlay__interrupt-row{{#if c.interrupted}} is-interrupted{{/if}}"
+                 data-combatant-id="{{c.id}}">
+              <span class="osr-phase-overlay__interrupt-name">{{c.name}}:</span>
+              <span class="osr-phase-overlay__interrupt-action">{{c.actionLabel}}</span>
+              <button type="button" class="osr-phase-overlay__interrupt-btn"
+                      data-action="toggleInterrupt" data-combatant-id="{{c.id}}"
+                      data-tooltip="{{#if c.interrupted}}{{localize 'OSRPHASE.Overlay.UnInterrupt'}}{{else}}{{localize 'OSRPHASE.Overlay.Interrupt'}}{{/if}}">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+            {{/each}}
+          </div>
+        </div>
+        {{/if}}
       </div>
+
+      <div class="osr-phase-overlay__controls-secondary-right">
+        {{#unless combatStarted}}
+        <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--end"
+                data-action="endCombat">
+          <i class="fa-solid fa-stop"></i> {{localize 'COMBAT.End'}}
+        </button>
+        {{else}}
+        <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--end-icon"
+                data-action="endCombat" data-tooltip="{{localize 'COMBAT.End'}}">
+          <i class="fa-solid fa-stop"></i>
+        </button>
+        {{/unless}}
+
+        <div class="osr-phase-overlay__dock-wrap">
+          <button type="button" class="osr-phase-overlay__dock-btn"
+                  data-tooltip="{{localize 'OSRPHASE.Overlay.DockTooltip'}}">
+            <i class="fa-solid fa-anchor"></i>
+          </button>
+          {{#unless dock.docked}}
+          <div class="osr-phase-overlay__dock-dropdown">
+            <button type="button" class="osr-phase-overlay__dock-item" data-dock-action="lock">
+              <i class="fa-solid {{#if dock.locked}}fa-lock-open{{else}}fa-lock{{/if}}"></i>
+              <span>{{#if dock.locked}}{{localize 'OSRPHASE.Overlay.DockUnlock'}}{{else}}{{localize 'OSRPHASE.Overlay.DockLock'}}{{/if}}</span>
+            </button>
+            <button type="button" class="osr-phase-overlay__dock-item" data-dock-action="orientation">
+              <i class="fa-solid {{#if dock.vertical}}fa-arrows-left-right{{else}}fa-arrows-up-down{{/if}}"></i>
+              <span>{{#if dock.vertical}}{{localize 'OSRPHASE.Overlay.DockHorizontal'}}{{else}}{{localize 'OSRPHASE.Overlay.DockVertical'}}{{/if}}</span>
+            </button>
+          </div>
+          {{/unless}}
+        </div>
+      </div>
+
     </div>
-    {{/if}}
-
-    {{#unless combatStarted}}
-    {{!-- Pre-combat — large Start + End buttons --}}
-    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--start"
-            data-action="startCombat">
-      <i class="fa-solid fa-play"></i> {{localize 'COMBAT.Begin'}}
-    </button>
-    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--end"
-            data-action="endCombat">
-      <i class="fa-solid fa-stop"></i> {{localize 'COMBAT.End'}}
-    </button>
-
-    {{else}}
-    {{!-- Active combat — arrows around a round counter, End Combat pushed to right --}}
-    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--prev-round"
-            data-action="prevRound" data-tooltip="{{localize 'OSRPHASE.Overlay.PrevRound'}}"
-            {{#unless canPrevRound}}disabled{{/unless}}>
-      <i class="fa-solid fa-chevrons-left"></i>
-    </button>
-    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--back"
-            data-action="back" data-tooltip="{{localize 'OSRPHASE.Overlay.Back'}}"
-            {{#unless canGoBack}}disabled{{/unless}}>
-      <i class="fa-solid fa-chevron-left"></i>
-    </button>
-
-    <span class="osr-phase-overlay__round">{{localize 'OSRPHASE.Overlay.Round'}} {{round}}</span>
-
-    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--advance"
-            data-action="advance" data-tooltip="{{localize 'OSRPHASE.Overlay.Advance'}}"
-            {{#unless canAdvance}}disabled{{/unless}}>
-      <i class="fa-solid fa-chevron-right"></i>
-    </button>
-    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--next-round"
-            data-action="nextRound" data-tooltip="{{localize 'OSRPHASE.Overlay.NextRound'}}"
-            {{#unless canNextRound}}disabled{{/unless}}>
-      <i class="fa-solid fa-chevrons-right"></i>
-    </button>
-
-    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--end-icon"
-            data-action="endCombat" data-tooltip="{{localize 'COMBAT.End'}}">
-      <i class="fa-solid fa-stop"></i>
-    </button>
-    {{/unless}}
 
   </div>
   {{/if}}{{/if}}
@@ -223,6 +258,24 @@
   {{#unless isGM}}{{#if combatStarted}}
   <div class="osr-phase-overlay__controls osr-phase-overlay__controls--player">
     <span class="osr-phase-overlay__round">{{localize 'OSRPHASE.Overlay.Round'}} {{round}}</span>
+    <div class="osr-phase-overlay__dock-wrap">
+      <button type="button" class="osr-phase-overlay__dock-btn"
+              data-tooltip="{{localize 'OSRPHASE.Overlay.DockTooltip'}}">
+        <i class="fa-solid fa-anchor"></i>
+      </button>
+      {{#unless dock.docked}}
+      <div class="osr-phase-overlay__dock-dropdown">
+        <button type="button" class="osr-phase-overlay__dock-item" data-dock-action="lock">
+          <i class="fa-solid {{#if dock.locked}}fa-lock-open{{else}}fa-lock{{/if}}"></i>
+          <span>{{#if dock.locked}}{{localize 'OSRPHASE.Overlay.DockUnlock'}}{{else}}{{localize 'OSRPHASE.Overlay.DockLock'}}{{/if}}</span>
+        </button>
+        <button type="button" class="osr-phase-overlay__dock-item" data-dock-action="orientation">
+          <i class="fa-solid {{#if dock.vertical}}fa-arrows-left-right{{else}}fa-arrows-up-down{{/if}}"></i>
+          <span>{{#if dock.vertical}}{{localize 'OSRPHASE.Overlay.DockHorizontal'}}{{else}}{{localize 'OSRPHASE.Overlay.DockVertical'}}{{/if}}</span>
+        </button>
+      </div>
+      {{/unless}}
+    </div>
   </div>
   {{/if}}{{/unless}}
 

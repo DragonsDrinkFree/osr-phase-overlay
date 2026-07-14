@@ -9,7 +9,9 @@ export const SETTINGS = Object.freeze({
   INITIATIVE_MODE:      "initiativeMode",
   GM_AUTO_ROLL:         "gmAutoRoll",
   COMBAT_MACROS:        "combatMacros",
-  COMBAT_MACROS_MENU:   "combatMacrosMenu"
+  COMBAT_MACROS_MENU:   "combatMacrosMenu",
+  DOCK_STATE:           "dockState",
+  RESET_DOCK_MENU:      "resetDockMenu"
 });
 
 export const FLAGS = Object.freeze({
@@ -46,3 +48,11 @@ export const NETWORK = Object.freeze({
 });
 
 export const NO_DECLARATION = null;
+
+export const DEFAULT_DOCK_STATE = Object.freeze({
+  docked: true,
+  x: null,
+  y: null,
+  orientation: "horizontal",   // "horizontal" | "vertical"
+  locked: false
+});

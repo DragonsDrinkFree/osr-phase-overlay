@@ -1,4 +1,4 @@
-import { MODULE_ID, SETTINGS, PHASE_TYPES, FLAGS } from "../const.mjs";
+import { MODULE_ID, SETTINGS, PHASE_TYPES, FLAGS, DEFAULT_DOCK_STATE } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
 import { collectDeclarationActions } from "../engine/chain-utils.mjs";
 import { subscribeRender, unsubscribeRender } from "../utils.mjs";
@@ -51,6 +51,23 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
   /** @type {string|null} Combatant id whose token is currently highlighted from the dropdown */
   #highlightedInterruptId = null;
 
+  /** @type {AbortController|null} Button/dropdown listeners, reset every render. */
+  #dockAbort = null;
+
+  /** @type {AbortController|null} document-level pointermove/pointerup for the in-progress drag gesture. */
+  #dragAbort = null;
+
+  /** @type {boolean} Survives re-render, mirrors #interruptDropdownOpen's pattern. */
+  #dockDropdownOpen = false;
+
+  /** @type {boolean} True only while a drag gesture is actively moving the overlay — guards
+   *  #applyDockState() so a re-render mid-drag doesn't snap the element back to the last-
+   *  persisted position and fight the live pointer drag. */
+  #isDragging = false;
+
+  /** @type {number} px of pointer movement before a press counts as a drag, not a click. */
+  static #DRAG_THRESHOLD = 5;
+
   /** @override */
   async _prepareContext(_options) {
     const combat = phaseEngine.combat;
@@ -67,6 +84,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const currentStep = expansion[stepIndex] ?? null;
     const currentPhaseId = currentStep?.nodeId ?? null;
+    const dockState = this.#getDockState();
 
     return {
       isGM: game.user.isGM,
@@ -81,8 +99,26 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       round:        combat?.round ?? 1,
       macros:       this.#buildMacroList(currentPhaseId),
       currentPhaseName: currentStep ? game.i18n.localize(currentStep.label ?? "") : null,
-      interruptables
+      interruptables,
+      dock: {
+        docked:   dockState.docked,
+        locked:   dockState.locked,
+        vertical: dockState.orientation === "vertical"
+      }
     };
+  }
+
+  /** Read the per-user dock state, defensively falling back to defaults. */
+  #getDockState() {
+    try {
+      return foundry.utils.mergeObject(
+        foundry.utils.deepClone(DEFAULT_DOCK_STATE),
+        game.settings.get(MODULE_ID, SETTINGS.DOCK_STATE) ?? {},
+        { inplace: false }
+      );
+    } catch ( _err ) {
+      return foundry.utils.deepClone(DEFAULT_DOCK_STATE);
+    }
   }
 
   /**
@@ -294,8 +330,28 @@ return order
       this.#stateChangedHookId = subscribeRender(this);
     }
     this.#applyVisibility();
+    this.#applyDockState();
     this.#wireMacroButton();
     this.#wireInterruptButton();
+    this.#wireDockButton();
+  }
+
+  #applyDockState() {
+    if ( !this.element || this.#isDragging ) return;
+    const state = this.#getDockState();
+    const el = this.element;
+
+    el.classList.toggle("osr-phase-overlay--undocked", !state.docked);
+    el.classList.toggle("osr-phase-overlay--vertical", state.orientation === "vertical");
+    el.classList.toggle("osr-phase-overlay--locked", !!state.locked);
+
+    if ( !state.docked && state.x !== null && state.y !== null ) {
+      el.style.left = `${state.x}px`;
+      el.style.top  = `${state.y}px`;
+    } else {
+      el.style.left = "";
+      el.style.top  = "";
+    }
   }
 
   #wireMacroButton() {
@@ -385,6 +441,129 @@ return order
     }
   }
 
+  #wireDockButton() {
+    this.#dockAbort?.abort();
+    this.#dockAbort = new AbortController();
+    const { signal } = this.#dockAbort;
+
+    const wrap = this.element?.querySelector(".osr-phase-overlay__dock-wrap");
+    const btn = wrap?.querySelector(".osr-phase-overlay__dock-btn");
+    const dropdown = wrap?.querySelector(".osr-phase-overlay__dock-dropdown");
+    if ( !btn ) return;
+
+    // Restore open state across the re-render toggling lock/orientation triggers.
+    if ( this.#dockDropdownOpen && dropdown ) {
+      dropdown.classList.add("is-open");
+      btn.classList.add("is-open");
+    }
+
+    btn.addEventListener("pointerdown", e => this.#onDockPointerDown(e), { signal });
+
+    dropdown?.querySelector('[data-dock-action="lock"]')
+      ?.addEventListener("click", e => { e.stopPropagation(); this.#onToggleLock(); }, { signal });
+    dropdown?.querySelector('[data-dock-action="orientation"]')
+      ?.addEventListener("click", e => { e.stopPropagation(); this.#onToggleOrientation(); }, { signal });
+
+    document.addEventListener("click", e => {
+      if ( wrap?.contains(e.target) ) return;
+      this.#closeDockDropdown();
+    }, { signal });
+  }
+
+  /**
+   * Single-handle click/drag/menu state machine for the anchor button:
+   *  - docked, click (no movement) → undock
+   *  - undocked+unlocked, movement past the threshold → drag-reposition
+   *  - undocked+locked, or undocked click with no movement → toggle the menu
+   */
+  #onDockPointerDown(event) {
+    if ( event.button !== 0 ) return;
+    event.stopPropagation();
+
+    const state = this.#getDockState();
+    const canDrag = !state.docked && !state.locked;
+
+    if ( !canDrag ) {
+      document.addEventListener("pointerup", () => this.#handleDockClick(), { once: true });
+      return;
+    }
+
+    const startX = event.clientX, startY = event.clientY;
+    const rect = this.element.getBoundingClientRect();
+    let moved = false;
+
+    this.#dragAbort?.abort();
+    this.#dragAbort = new AbortController();
+    const { signal } = this.#dragAbort;
+
+    document.addEventListener("pointermove", e => {
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      if ( !moved ) {
+        if ( Math.hypot(dx, dy) < PhaseOverlay.#DRAG_THRESHOLD ) return;
+        moved = true;
+        this.#isDragging = true;
+      }
+      this.element.style.left = `${rect.left + dx}px`;
+      this.element.style.top  = `${rect.top + dy}px`;
+    }, { signal });
+
+    document.addEventListener("pointerup", async () => {
+      this.#dragAbort?.abort();
+      this.#dragAbort = null;
+
+      if ( moved ) {
+        const finalRect = this.element.getBoundingClientRect();
+        this.#isDragging = false;
+        await game.settings.set(MODULE_ID, SETTINGS.DOCK_STATE,
+          { ...this.#getDockState(), x: finalRect.left, y: finalRect.top });
+      } else {
+        this.#handleDockClick();
+      }
+    }, { signal, once: true });
+  }
+
+  async #handleDockClick() {
+    const state = this.#getDockState();
+    if ( state.docked ) {
+      // Capture the on-screen rect BEFORE flipping docked:false, so the undock
+      // transition has no visual jump — #applyDockState() applies this exact x/y
+      // once re-rendered.
+      const rect = this.element.getBoundingClientRect();
+      await game.settings.set(MODULE_ID, SETTINGS.DOCK_STATE,
+        { ...state, docked: false, x: rect.left, y: rect.top });
+      return;
+    }
+    this.#toggleDockDropdown();
+  }
+
+  #toggleDockDropdown() {
+    const wrap = this.element?.querySelector(".osr-phase-overlay__dock-wrap");
+    const btn = wrap?.querySelector(".osr-phase-overlay__dock-btn");
+    const dropdown = wrap?.querySelector(".osr-phase-overlay__dock-dropdown");
+    if ( !btn || !dropdown ) return;
+    const open = dropdown.classList.toggle("is-open");
+    btn.classList.toggle("is-open", open);
+    this.#dockDropdownOpen = open;
+  }
+
+  #closeDockDropdown() {
+    const wrap = this.element?.querySelector(".osr-phase-overlay__dock-wrap");
+    wrap?.querySelector(".osr-phase-overlay__dock-dropdown")?.classList.remove("is-open");
+    wrap?.querySelector(".osr-phase-overlay__dock-btn")?.classList.remove("is-open");
+    this.#dockDropdownOpen = false;
+  }
+
+  async #onToggleLock() {
+    const state = this.#getDockState();
+    await game.settings.set(MODULE_ID, SETTINGS.DOCK_STATE, { ...state, locked: !state.locked });
+  }
+
+  async #onToggleOrientation() {
+    const state = this.#getDockState();
+    const orientation = state.orientation === "vertical" ? "horizontal" : "vertical";
+    await game.settings.set(MODULE_ID, SETTINGS.DOCK_STATE, { ...state, orientation });
+  }
+
   /** @override */
   _onClose(options) {
     unsubscribeRender(this.#stateChangedHookId);
@@ -394,6 +573,12 @@ return order
     this.#interruptAbort?.abort();
     this.#interruptAbort = null;
     this.#interruptDropdownOpen = false;
+    this.#dockAbort?.abort();
+    this.#dockAbort = null;
+    this.#dragAbort?.abort();
+    this.#dragAbort = null;
+    this.#dockDropdownOpen = false;
+    this.#isDragging = false;
     if ( this.#highlightedInterruptId ) {
       this.#setInterruptTokenHover(this.#highlightedInterruptId, false, new Event("mouseleave"));
     }

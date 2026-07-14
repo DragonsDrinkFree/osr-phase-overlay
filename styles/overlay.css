@@ -35,6 +35,102 @@
   pointer-events: auto;            /* opt children back in (root nav stays none) */
 }
 
+/* Undocked — position driven by inline style.left/top (JS-managed x/y); the docked
+ * transform must not fight them. */
+#osr-phase-overlay.osr-phase-overlay--undocked {
+  transform: none;
+}
+
+/* Vertical — only the phase-card strip changes orientation; the controls (button) row
+ * beneath it stays a normal horizontal row. The base panel is 800px wide, far too wide
+ * for a single column of cards, so width is overridden here. */
+#osr-phase-overlay.osr-phase-overlay--vertical {
+  width: 220px;
+  max-width: 220px;
+}
+
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__strip-row,
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__strip {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__card {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+/* Controls row splits into two stacked rows in vertical mode — the panel is far too
+ * narrow (220px) to fit the round-counter cluster and the macro/interrupt/end/anchor
+ * buttons on one line without overlapping. In horizontal mode .controls-primary/
+ * -secondary are display:contents, so they have zero effect on the existing layout;
+ * here they become real rows. */
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__controls {
+  flex-direction: column;
+  flex-wrap: wrap;
+}
+
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__controls-primary,
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__controls-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+
+/* Round-counter row is the tightest fit (4 nav buttons + the round chip in ~208px) —
+ * shrink them specifically so all 5 stay on one line instead of wrapping. */
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__controls-primary {
+  gap: 2px;
+}
+
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__controls-primary .osr-phase-overlay__nav {
+  min-width: 22px;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+
+/* Utility row: macro/interrupt pinned left, end/anchor pinned right — instead of
+ * centering all four together — mirroring the corner layout from horizontal mode. */
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__controls-secondary {
+  justify-content: space-between;
+}
+
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__controls-secondary-left,
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__controls-secondary-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__round {
+  padding: 3px 6px;
+  margin: 0 2px;
+  font-size: 11px;
+}
+
+/* Corner badges (M/I/anchor) and the icon-only End button are absolutely positioned
+ * in horizontal mode to sit in the strip's corners. In vertical mode they instead flow
+ * as normal items within their row — position:relative keeps a positioning context for
+ * each badge's own dropdown without pulling the badge itself out of the flex flow. */
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__macro-wrap,
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__interrupt-wrap,
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__dock-wrap {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  transform: none;
+}
+
+#osr-phase-overlay.osr-phase-overlay--vertical .osr-phase-overlay__nav--end-icon {
+  position: static;
+  transform: none;
+  margin-top: 0;
+}
+
 /* Row that holds the optional combat picker and the phase strip side-by-side */
 .osr-phase-overlay__strip-row {
   display: flex;
@@ -274,6 +370,17 @@
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+/* Grouping wrappers used to split the controls row into two rows in vertical mode
+ * (see .osr-phase-overlay--vertical below). display:contents makes them invisible to
+ * layout in horizontal mode — children flatten directly into .controls exactly as
+ * before, so the existing single-row corner-badge layout is unaffected. */
+.osr-phase-overlay__controls-primary,
+.osr-phase-overlay__controls-secondary,
+.osr-phase-overlay__controls-secondary-left,
+.osr-phase-overlay__controls-secondary-right {
+  display: contents;
+}
+
 .osr-phase-overlay__nav {
   display: inline-flex;
   align-items: center;
@@ -342,10 +449,12 @@
 
 .osr-phase-overlay__nav--end { padding: 5px 12px; }
 
-/* Lifted out of the flex flow so the centered arrow cluster isn't shifted */
+/* Lifted out of the flex flow so the centered arrow cluster isn't shifted.
+ * right:34px (not 0) leaves room for the dock/anchor button, which owns right:0 —
+ * mirrors the left:0 (M) / left:34px (I) pattern used on the opposite corner. */
 .osr-phase-overlay__nav--end-icon {
   position: absolute;
-  right: 0;
+  right: 34px;
   top: 50%;
   transform: translateY(-50%);
   margin-top: 2px;                /* compensate for the controls' top padding */
@@ -656,3 +765,78 @@
   font-style: italic;
   color: var(--color-text-light-highlight, #f0e6d2);
 }
+
+/* -------------------------------------------- */
+/*  Dock/anchor button — undock, drag, lock,     */
+/*  and orientation-toggle dropdown.             */
+/* -------------------------------------------- */
+
+.osr-phase-overlay__dock-wrap {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.osr-phase-overlay__dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  touch-action: none;   /* pointer-drag from this button shouldn't scroll/pan on touch */
+}
+
+.osr-phase-overlay__dock-btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+.osr-phase-overlay__dock-btn.is-open {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.osr-phase-overlay--locked .osr-phase-overlay__dock-btn {
+  color: #ffce6b;
+  border-color: rgba(255, 206, 107, 0.5);
+}
+
+.osr-phase-overlay__dock-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 110;
+  min-width: 170px;
+  background: rgba(20, 16, 12, 0.97);
+  border: 1px solid var(--color-border-dark, #1f1b16);
+  border-radius: 6px;
+  padding: 6px 4px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
+  display: none;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.osr-phase-overlay__dock-dropdown.is-open { display: flex; }
+
+.osr-phase-overlay__dock-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--color-text-light-highlight, #f0e6d2);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  width: 100%;
+}
+
+.osr-phase-overlay__dock-item:hover { background: rgba(255, 255, 255, 0.08); }
