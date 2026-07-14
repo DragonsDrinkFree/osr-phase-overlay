@@ -233,10 +233,15 @@
         <div class="osr-phase-overlay__dock-wrap">
           <button type="button" class="osr-phase-overlay__dock-btn"
                   data-tooltip="{{localize 'OSRPHASE.Overlay.DockTooltip'}}">
-            <i class="fa-solid fa-anchor"></i>
+            <i class="fa-solid {{#if dock.draggable}}fa-arrows-up-down-left-right{{else}}fa-anchor{{/if}}"></i>
           </button>
-          {{#unless dock.docked}}
           <div class="osr-phase-overlay__dock-dropdown">
+            {{#if dock.docked}}
+            <button type="button" class="osr-phase-overlay__dock-item" data-dock-action="undock">
+              <i class="fa-solid fa-arrows-up-down-left-right"></i>
+              <span>{{localize 'OSRPHASE.Overlay.DockUndock'}}</span>
+            </button>
+            {{else}}
             <button type="button" class="osr-phase-overlay__dock-item" data-dock-action="lock">
               <i class="fa-solid {{#if dock.locked}}fa-lock-open{{else}}fa-lock{{/if}}"></i>
               <span>{{#if dock.locked}}{{localize 'OSRPHASE.Overlay.DockUnlock'}}{{else}}{{localize 'OSRPHASE.Overlay.DockLock'}}{{/if}}</span>
@@ -245,8 +250,12 @@
               <i class="fa-solid {{#if dock.vertical}}fa-arrows-left-right{{else}}fa-arrows-up-down{{/if}}"></i>
               <span>{{#if dock.vertical}}{{localize 'OSRPHASE.Overlay.DockHorizontal'}}{{else}}{{localize 'OSRPHASE.Overlay.DockVertical'}}{{/if}}</span>
             </button>
+            {{/if}}
+            <button type="button" class="osr-phase-overlay__dock-item" data-dock-action="reset">
+              <i class="fa-solid fa-house"></i>
+              <span>{{localize 'OSRPHASE.Overlay.DockResetPosition'}}</span>
+            </button>
           </div>
-          {{/unless}}
         </div>
       </div>
 
@@ -261,10 +270,15 @@
     <div class="osr-phase-overlay__dock-wrap">
       <button type="button" class="osr-phase-overlay__dock-btn"
               data-tooltip="{{localize 'OSRPHASE.Overlay.DockTooltip'}}">
-        <i class="fa-solid fa-anchor"></i>
+        <i class="fa-solid {{#if dock.draggable}}fa-arrows-up-down-left-right{{else}}fa-anchor{{/if}}"></i>
       </button>
-      {{#unless dock.docked}}
       <div class="osr-phase-overlay__dock-dropdown">
+        {{#if dock.docked}}
+        <button type="button" class="osr-phase-overlay__dock-item" data-dock-action="undock">
+          <i class="fa-solid fa-arrows-up-down-left-right"></i>
+          <span>{{localize 'OSRPHASE.Overlay.DockUndock'}}</span>
+        </button>
+        {{else}}
         <button type="button" class="osr-phase-overlay__dock-item" data-dock-action="lock">
           <i class="fa-solid {{#if dock.locked}}fa-lock-open{{else}}fa-lock{{/if}}"></i>
           <span>{{#if dock.locked}}{{localize 'OSRPHASE.Overlay.DockUnlock'}}{{else}}{{localize 'OSRPHASE.Overlay.DockLock'}}{{/if}}</span>
@@ -273,8 +287,12 @@
           <i class="fa-solid {{#if dock.vertical}}fa-arrows-left-right{{else}}fa-arrows-up-down{{/if}}"></i>
           <span>{{#if dock.vertical}}{{localize 'OSRPHASE.Overlay.DockHorizontal'}}{{else}}{{localize 'OSRPHASE.Overlay.DockVertical'}}{{/if}}</span>
         </button>
+        {{/if}}
+        <button type="button" class="osr-phase-overlay__dock-item" data-dock-action="reset">
+          <i class="fa-solid fa-house"></i>
+          <span>{{localize 'OSRPHASE.Overlay.DockResetPosition'}}</span>
+        </button>
       </div>
-      {{/unless}}
     </div>
   </div>
   {{/if}}{{/unless}}

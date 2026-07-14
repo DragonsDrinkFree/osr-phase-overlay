@@ -101,9 +101,10 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       currentPhaseName: currentStep ? game.i18n.localize(currentStep.label ?? "") : null,
       interruptables,
       dock: {
-        docked:   dockState.docked,
-        locked:   dockState.locked,
-        vertical: dockState.orientation === "vertical"
+        docked:     dockState.docked,
+        locked:     dockState.locked,
+        vertical:   dockState.orientation === "vertical",
+        draggable:  !dockState.docked && !dockState.locked
       }
     };
   }
@@ -459,10 +460,14 @@ return order
 
     btn.addEventListener("pointerdown", e => this.#onDockPointerDown(e), { signal });
 
+    dropdown?.querySelector('[data-dock-action="undock"]')
+      ?.addEventListener("click", e => { e.stopPropagation(); this.#onUndock(); this.#closeDockDropdown(); }, { signal });
     dropdown?.querySelector('[data-dock-action="lock"]')
-      ?.addEventListener("click", e => { e.stopPropagation(); this.#onToggleLock(); }, { signal });
+      ?.addEventListener("click", e => { e.stopPropagation(); this.#onToggleLock(); this.#closeDockDropdown(); }, { signal });
     dropdown?.querySelector('[data-dock-action="orientation"]')
-      ?.addEventListener("click", e => { e.stopPropagation(); this.#onToggleOrientation(); }, { signal });
+      ?.addEventListener("click", e => { e.stopPropagation(); this.#onToggleOrientation(); this.#closeDockDropdown(); }, { signal });
+    dropdown?.querySelector('[data-dock-action="reset"]')
+      ?.addEventListener("click", e => { e.stopPropagation(); this.#onResetPosition(); this.#closeDockDropdown(); }, { signal });
 
     document.addEventListener("click", e => {
       if ( wrap?.contains(e.target) ) return;
@@ -472,9 +477,10 @@ return order
 
   /**
    * Single-handle click/drag/menu state machine for the anchor button:
-   *  - docked, click (no movement) → undock
+   *  - docked, or undocked+locked → click always toggles the menu (dragging is
+   *    only possible once undocked and unlocked)
    *  - undocked+unlocked, movement past the threshold → drag-reposition
-   *  - undocked+locked, or undocked click with no movement → toggle the menu
+   *  - undocked+unlocked, click with no movement → toggle the menu
    */
   #onDockPointerDown(event) {
     if ( event.button !== 0 ) return;
@@ -522,17 +528,7 @@ return order
     }, { signal, once: true });
   }
 
-  async #handleDockClick() {
-    const state = this.#getDockState();
-    if ( state.docked ) {
-      // Capture the on-screen rect BEFORE flipping docked:false, so the undock
-      // transition has no visual jump — #applyDockState() applies this exact x/y
-      // once re-rendered.
-      const rect = this.element.getBoundingClientRect();
-      await game.settings.set(MODULE_ID, SETTINGS.DOCK_STATE,
-        { ...state, docked: false, x: rect.left, y: rect.top });
-      return;
-    }
+  #handleDockClick() {
     this.#toggleDockDropdown();
   }
 
@@ -551,6 +547,20 @@ return order
     wrap?.querySelector(".osr-phase-overlay__dock-dropdown")?.classList.remove("is-open");
     wrap?.querySelector(".osr-phase-overlay__dock-btn")?.classList.remove("is-open");
     this.#dockDropdownOpen = false;
+  }
+
+  async #onUndock() {
+    const state = this.#getDockState();
+    // Capture the on-screen rect BEFORE flipping docked:false, so the undock
+    // transition has no visual jump — #applyDockState() applies this exact x/y
+    // once re-rendered.
+    const rect = this.element.getBoundingClientRect();
+    await game.settings.set(MODULE_ID, SETTINGS.DOCK_STATE,
+      { ...state, docked: false, x: rect.left, y: rect.top });
+  }
+
+  async #onResetPosition() {
+    await game.settings.set(MODULE_ID, SETTINGS.DOCK_STATE, foundry.utils.deepClone(DEFAULT_DOCK_STATE));
   }
 
   async #onToggleLock() {
