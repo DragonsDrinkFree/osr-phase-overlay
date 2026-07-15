@@ -1,4 +1,4 @@
-import { MODULE_ID, SETTINGS, PHASE_TYPES, FLAGS, DEFAULT_DOCK_STATE } from "../const.mjs";
+import { MODULE_ID, SETTINGS, PHASE_TYPES, FLAGS, NETWORK, DEFAULT_DOCK_STATE } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
 import { collectDeclarationActions } from "../engine/chain-utils.mjs";
 import { subscribeRender, unsubscribeRender } from "../utils.mjs";
@@ -25,7 +25,8 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       toggleDeclarations:   PhaseOverlay.#onToggleDeclarations,
       startCombat:          PhaseOverlay.#onStartCombat,
       endCombat:            PhaseOverlay.#onEndCombat,
-      toggleInterrupt:      PhaseOverlay.#onToggleInterrupt
+      toggleInterrupt:      PhaseOverlay.#onToggleInterrupt,
+      completePhase:        PhaseOverlay.#onCompletePhase
     }
   };
 
@@ -85,6 +86,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     const currentStep = expansion[stepIndex] ?? null;
     const currentPhaseId = currentStep?.nodeId ?? null;
     const dockState = this.#getDockState();
+    const complete = this.#computePhaseCompletion(combat, currentStep, state);
 
     return {
       isGM: game.user.isGM,
@@ -100,6 +102,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       macros:       this.#buildMacroList(currentPhaseId),
       currentPhaseName: currentStep ? game.i18n.localize(currentStep.label ?? "") : null,
       interruptables,
+      complete,
       dock: {
         docked:     dockState.docked,
         locked:     dockState.locked,
@@ -107,6 +110,22 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
         draggable:  !dockState.docked && !dockState.locked
       }
     };
+  }
+
+  /**
+   * Whether the current (non-GM) user should see the "Complete Phase" checkmark, and whether
+   * they've already clicked it. Visible only when the current occurrence belongs to a group
+   * (contextGroupId != null — never true during Declarations/Initiative) and this client owns
+   * at least one member of that group.
+   */
+  #computePhaseCompletion(combat, current, state) {
+    if ( !combat || game.user.isGM || !current || current.contextGroupId == null ) {
+      return { visible: false, completed: false };
+    }
+    const group = combat.groups?.get(current.contextGroupId);
+    const ownsMember = [...(group?.members ?? [])].some(c => c.actor?.isOwner);
+    if ( !ownsMember ) return { visible: false, completed: false };
+    return { visible: true, completed: !!state?.completions?.[game.user.id] };
   }
 
   /** Read the per-user dock state, defensively falling back to defaults. */
@@ -663,5 +682,15 @@ return order
     if ( !id ) return;
     const current = phaseEngine.state?.interrupts?.[id] ?? false;
     await phaseEngine.setInterrupted(id, !current);
+  }
+
+  static async #onCompletePhase() {
+    const combat = phaseEngine.combat;
+    if ( !combat || game.user.isGM ) return;
+    game.socket.emit(NETWORK.CHANNEL, {
+      type:      NETWORK.TYPES.PHASE_COMPLETE,
+      combatId:  combat.id,
+      userId:    game.user.id
+    });
   }
 }

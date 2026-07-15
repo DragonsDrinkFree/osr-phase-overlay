@@ -43,7 +43,8 @@ export const NETWORK = Object.freeze({
   TYPES: Object.freeze({
     DECLARATION:        "declaration",
     INITIATIVE_REQUEST: "initiativeRequest",
-    INITIATIVE_RESULT:  "initiativeResult"
+    INITIATIVE_RESULT:  "initiativeResult",
+    PHASE_COMPLETE:     "phaseComplete"
   })
 });
 

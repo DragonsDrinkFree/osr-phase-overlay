@@ -267,6 +267,13 @@
   {{#unless isGM}}{{#if combatStarted}}
   <div class="osr-phase-overlay__controls osr-phase-overlay__controls--player">
     <span class="osr-phase-overlay__round">{{localize 'OSRPHASE.Overlay.Round'}} {{round}}</span>
+    {{#if complete.visible}}
+    <button type="button" class="osr-phase-overlay__nav osr-phase-overlay__nav--complete{{#if complete.completed}} is-complete{{/if}}"
+            data-action="completePhase" data-tooltip="{{localize 'OSRPHASE.Overlay.CompletePhase'}}"
+            {{#if complete.completed}}disabled{{/if}}>
+      <i class="fa-solid fa-check"></i>
+    </button>
+    {{/if}}
     <div class="osr-phase-overlay__dock-wrap">
       <button type="button" class="osr-phase-overlay__dock-btn"
               data-tooltip="{{localize 'OSRPHASE.Overlay.DockTooltip'}}">

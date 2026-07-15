@@ -89,6 +89,18 @@ async function handleSocket(data) {
     if ( data.type === NETWORK.TYPES.INITIATIVE_RESULT ) {
       await phaseEngine.receiveInitiativeResult(data);
     }
+
+    if ( data.type === NETWORK.TYPES.PHASE_COMPLETE ) {
+      const combat = game.combats.get(data.combatId);
+      if ( !combat || phaseEngine.combat?.id !== combat.id ) return;
+      const current = phaseEngine.current();
+      const group = current?.contextGroupId ? combat.groups?.get(current.contextGroupId) : null;
+      const sender = game.users.get(data.userId);
+      if ( !sender || !group ) return;
+      const owns = [...(group.members ?? [])].some(c => c.actor?.testUserPermission(sender, "OWNER"));
+      if ( !owns ) return;
+      await phaseEngine.recordCompletion(data.userId);
+    }
     return;
   }
 

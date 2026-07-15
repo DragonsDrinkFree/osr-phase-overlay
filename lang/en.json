@@ -30,6 +30,7 @@
   "OSRPHASE.Overlay.InterruptBadgeTooltip": "Interruptable Actions",
   "OSRPHASE.Overlay.Interrupt":        "Interrupt",
   "OSRPHASE.Overlay.UnInterrupt":      "Un-interrupt",
+  "OSRPHASE.Overlay.CompletePhase":    "Mark My Phase Complete",
   "OSRPHASE.Overlay.DockTooltip":       "Overlay Position Menu",
   "OSRPHASE.Overlay.DockUndock":        "Undock",
   "OSRPHASE.Overlay.DockLock":          "Lock Position",

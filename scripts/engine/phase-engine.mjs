@@ -93,9 +93,16 @@ export class PhaseEngine {
       stepIndex: 0,
       declarations: {},
       interrupts: {},
+      completions: {},
       initiativeOrder: [],
       lastInitiativeRollers: {}
     };
+  }
+
+  /** Move to a new step index and clear per-occurrence completion state in one place. */
+  #setStep(state, idx) {
+    state.stepIndex = idx;
+    state.completions = {};
   }
 
   /**
@@ -116,14 +123,16 @@ export class PhaseEngine {
   #clampStepIndex(state) {
     const expansion = this.#expansionFor(state);
     const before = state.stepIndex;
-    if ( state.stepIndex >= expansion.length ) {
-      state.stepIndex = Math.max(0, expansion.length - 1);
+    let idx = state.stepIndex;
+    if ( idx >= expansion.length ) {
+      idx = Math.max(0, expansion.length - 1);
     }
     // Auto-advance past skipped steps if we happened to land on one
-    while ( expansion[state.stepIndex]?.skipped && state.stepIndex < expansion.length - 1 ) {
-      state.stepIndex++;
+    while ( expansion[idx]?.skipped && idx < expansion.length - 1 ) {
+      idx++;
     }
-    return state.stepIndex !== before;
+    if ( idx !== before ) this.#setStep(state, idx);
+    return idx !== before;
   }
 
   current() {
@@ -152,7 +161,7 @@ export class PhaseEngine {
       if ( typeof this.#combat.nextRound === "function" ) await this.#combat.nextRound();
       return;
     }
-    state.stepIndex = idx;
+    this.#setStep(state, idx);
 
     if ( expansion[idx]?.type === PHASE_TYPES.INITIATIVE ) {
       const mode = game.settings.get(MODULE_ID, SETTINGS.INITIATIVE_MODE);
@@ -166,8 +175,7 @@ export class PhaseEngine {
       expansion = this.#expansionFor(state); // initiativeOrder changed — recompute
       let nextIdx = idx + 1;
       while ( nextIdx < expansion.length && expansion[nextIdx]?.skipped ) nextIdx++;
-      state.stepIndex = nextIdx < expansion.length ? nextIdx
-        : Math.max(0, expansion.length - 1);
+      this.#setStep(state, nextIdx < expansion.length ? nextIdx : Math.max(0, expansion.length - 1));
     }
 
     await setEngineState(this.#combat, state);
@@ -182,7 +190,7 @@ export class PhaseEngine {
     let idx = state.stepIndex - 1;
     while ( idx >= 0 && expansion[idx]?.skipped ) idx--;
     if ( idx < 0 ) return;
-    state.stepIndex = idx;
+    this.#setStep(state, idx);
     await setEngineState(this.#combat, state);
     this.#emit();
   }
@@ -222,6 +230,50 @@ export class PhaseEngine {
     else delete state.interrupts[combatantId];
     await setEngineState(this.#combat, state);
     this.#emit();
+  }
+
+  /**
+   * Record that a player considers themselves done acting in the current group-phase.
+   * Public entry-point for both the GM's local calls and the socket handler in module.mjs.
+   */
+  async recordCompletion(userId) {
+    if ( !game.user.isGM || !this.#combat ) return;
+    const state = this.state;
+    if ( !state ) return;
+    state.completions ??= {};
+    state.completions[userId] = true;
+    await setEngineState(this.#combat, state);
+    this.#emit();
+    await this.#maybeAutoAdvanceFromCompletion();
+  }
+
+  /**
+   * Auto-advances the current group-phase once every active, non-GM player who owns a member
+   * of the current occurrence's group has recorded completion — but only if every member of
+   * that group has a player owner (a GM-controlled/NPC member always requires a manual Advance).
+   */
+  async #maybeAutoAdvanceFromCompletion() {
+    const current = this.current();
+    if ( !current || current.contextGroupId == null ) return;
+    const group = this.#combat.groups?.get(current.contextGroupId);
+    const members = group ? [...(group.members ?? [])] : [];
+    if ( members.length === 0 ) return;
+    if ( members.some(c => !c.actor?.hasPlayerOwner) ) return; // GM-controlled actor present
+
+    const ownerIds = new Set();
+    for ( const c of members ) {
+      for ( const user of game.users ) {
+        if ( user.isGM || !user.active ) continue;
+        if ( c.actor?.testUserPermission(user, "OWNER") ) ownerIds.add(user.id);
+      }
+    }
+    if ( ownerIds.size === 0 ) return;
+
+    const completions = this.state?.completions ?? {};
+    for ( const uid of ownerIds ) {
+      if ( !completions[uid] ) return;
+    }
+    await this.advance();
   }
 
   async rollInitiative() {
@@ -353,8 +405,7 @@ export class PhaseEngine {
     const expansion = this.#expansionFor(state);
     let nextIdx = state.stepIndex + 1;
     while ( nextIdx < expansion.length && expansion[nextIdx]?.skipped ) nextIdx++;
-    state.stepIndex = nextIdx < expansion.length ? nextIdx
-      : Math.max(0, expansion.length - 1);
+    this.#setStep(state, nextIdx < expansion.length ? nextIdx : Math.max(0, expansion.length - 1));
 
     await setEngineState(this.#combat, state);
     this.#emit();
@@ -460,6 +511,7 @@ export class PhaseEngine {
     state.stepIndex = 0;
     state.declarations = {};
     state.interrupts = {};
+    state.completions = {};
     state.initiativeOrder = [];
     await setEngineState(this.#combat, state);
     this.#emit();

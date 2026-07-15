@@ -449,6 +449,14 @@
 
 .osr-phase-overlay__nav--end { padding: 5px 12px; }
 
+/* Player "Complete Phase" checkmark — brighter gold once clicked, so a completed
+ * status stands out clearly against the muted locked-dock gold elsewhere in the UI. */
+.osr-phase-overlay__nav--complete.is-complete {
+  color: #ffdc73;
+  border-color: rgba(255, 214, 90, 0.7);
+  background: rgba(255, 200, 60, 0.28);
+}
+
 /* Lifted out of the flex flow so the centered arrow cluster isn't shifted.
  * right:34px (not 0) leaves room for the dock/anchor button, which owns right:0 —
  * mirrors the left:0 (M) / left:34px (I) pattern used on the opposite corner. */

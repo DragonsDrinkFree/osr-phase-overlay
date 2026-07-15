@@ -2,6 +2,7 @@
 ## Major
 - Overlay now Undockable/Moveable
 - Overlay Can now be set to verticle.
+- Added a player side "Mark Phase as Complete" checkmark button, when all players click phase complete on a party phase, the phase advances.
 ## Minor
 
 # v0.8.1
