@@ -36,3 +36,29 @@ export function collectDeclarationActions(chain) {
   }
   return actions;
 }
+
+/** True for section repeat modes that iterate per combatant rather than per group. */
+export function isIndividualRepeat(repeat) {
+  return repeat === "individual" || repeat === "individual-staggered";
+}
+
+/**
+ * True when any section in the chain iterates per combatant — initiative is then rolled
+ * per combatant instead of per group.
+ */
+export function usesIndividualInitiative(chain) {
+  return (chain ?? []).some(n => n.type === PHASE_TYPES.GROUP && isIndividualRepeat(n.repeat));
+}
+
+/**
+ * Whether an expansion step belongs to the given combatant: combatant-scoped steps match by id,
+ * group-scoped steps match by the combatant's group, and global steps match everyone.
+ */
+export function stepAppliesTo(step, combatant) {
+  if ( step.contextCombatantId != null ) return step.contextCombatantId === combatant?.id;
+  if ( step.contextGroupId != null ) {
+    const groupId = combatant?.group?.id ?? combatant?.group ?? null;
+    return step.contextGroupId === groupId;
+  }
+  return true;
+}

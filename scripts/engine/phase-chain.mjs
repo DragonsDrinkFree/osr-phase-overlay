@@ -1,4 +1,5 @@
 import { PHASE_TYPES, SCOPE } from "../const.mjs";
+import { isIndividualRepeat } from "./chain-utils.mjs";
 
 /**
  * Expand an ordered phase-chain config into a flat list of runtime steps for one combat round.
@@ -31,7 +32,9 @@ export function expandChain(chain, combat, state) {
   }
 
   for ( const node of chain ?? [] ) {
-    if ( node.type === PHASE_TYPES.GROUP ) {
+    if ( node.type === PHASE_TYPES.GROUP && isIndividualRepeat(node.repeat) ) {
+      expandIndividualSection(node, combat, state, declarations, unlocksMap, steps);
+    } else if ( node.type === PHASE_TYPES.GROUP ) {
       const groupIds = resolveGroupIteration(node, combat, initiativeOrder);
       if ( groupIds.length === 0 ) {
         // No groups yet — emit children once with no context so the chain remains visible
@@ -63,6 +66,40 @@ export function expandChain(chain, combat, state) {
   return steps;
 }
 
+/**
+ * Expand a per-combatant section. "individual" runs each combatant through every child phase in
+ * initiative order; "individual-staggered" does the same except that a run of combatants tied on
+ * initiative is staggered phase-first within that tie block.
+ */
+function expandIndividualSection(node, combat, state, declarations, unlocksMap, steps) {
+  const children = node.children ?? [];
+  const order = (Array.isArray(state?.individualInitiative) ? state.individualInitiative : [])
+    .filter(e => combat?.combatants?.has(e.combatantId));
+  const push = (child, combatantId) => steps.push(makeStep(child, combat, declarations, unlocksMap,
+    { contextGroupId: null, contextCombatantId: combatantId, parentId: node.id }));
+
+  if ( order.length === 0 ) {
+    // Not rolled yet — emit children once with no context so the chain remains visible
+    for ( const child of children ) push(child, null);
+    return;
+  }
+
+  // Tie blocks: consecutive entries with equal initiative. Plain "individual" treats every
+  // combatant as its own block, which reduces to combatant-first ordering.
+  const blocks = [];
+  for ( const entry of order ) {
+    const last = blocks.at(-1);
+    if ( node.repeat === "individual-staggered" && last && last[0].value === entry.value ) last.push(entry);
+    else blocks.push([entry]);
+  }
+  for ( const block of blocks ) {
+    // Phase-first within the block: [C1:A, C1:B, C2:A, C2:B, ...]
+    for ( const child of children ) {
+      for ( const entry of block ) push(child, entry.combatantId);
+    }
+  }
+}
+
 function resolveGroupIteration(node, combat, initiativeOrder) {
   // Guard on type, not repeat value — both per-group and staggered sections need the group list.
   if ( node.type !== PHASE_TYPES.GROUP ) return [];
@@ -71,7 +108,7 @@ function resolveGroupIteration(node, combat, initiativeOrder) {
   return combat?.groups ? Array.from(combat.groups.keys()) : [];
 }
 
-function makeStep(node, combat, declarations, unlocksMap, { contextGroupId, parentId }) {
+function makeStep(node, combat, declarations, unlocksMap, { contextGroupId, contextCombatantId = null, parentId }) {
   const step = {
     nodeId: node.id,
     parentId,
@@ -80,17 +117,19 @@ function makeStep(node, combat, declarations, unlocksMap, { contextGroupId, pare
     icon: node.icon ?? null,
     scopedTo: node.scopedTo ?? SCOPE.NONE,
     contextGroupId,
+    contextCombatantId,
     skipped: false,
     reason: null
   };
 
   // Situational phases are skipped unless at least one declaration that lists this phase
-  // via `unlocksPhase` was made by a combatant in the active group.
+  // via `unlocksPhase` was made by the active combatant, or a combatant in the active group.
   if ( node.type === PHASE_TYPES.SPECIAL ) {
     const requiredActions = unlocksMap.get(node.id) ?? [];
     if ( requiredActions.length > 0 ) {
-      const declared = requiredActions.some(actionId =>
-        groupHasDeclaration(combat, contextGroupId, actionId, declarations)
+      const declared = requiredActions.some(actionId => contextCombatantId
+        ? (declarations[contextCombatantId] ?? []).includes(actionId)
+        : groupHasDeclaration(combat, contextGroupId, actionId, declarations)
       );
       if ( !declared ) { step.skipped = true; step.reason = "no-declaration"; }
     }

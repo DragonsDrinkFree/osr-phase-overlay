@@ -224,6 +224,8 @@ class PhaseEditorDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const sectionRepeatList = isSection ? [
       { value: "per-initiative-group", label: game.i18n.localize("OSRPHASE.PhaseEditor.SectionRepeatPerGroup") },
       { value: "staggered",            label: game.i18n.localize("OSRPHASE.PhaseEditor.SectionRepeatStaggered") },
+      { value: "individual",           label: game.i18n.localize("OSRPHASE.PhaseEditor.SectionRepeatIndividual") },
+      { value: "individual-staggered", label: game.i18n.localize("OSRPHASE.PhaseEditor.SectionRepeatIndividualStaggered") },
     ] : [];
     const sectionRepeats = sectionRepeatList.map(r => ({
       ...r, selected: r.value === (this.#phase.repeat ?? "per-initiative-group")
@@ -351,7 +353,11 @@ export class PhaseConfigMenu extends HandlebarsApplicationMixin(ApplicationV2) {
       };
       if ( node.type === PHASE_TYPES.GROUP ) {
         base.isSection    = true;
-        base.sectionRepeat = node.repeat === "staggered" ? "staggered" : "per-group";
+        base.sectionRepeat = {
+          "staggered":            "staggered",
+          "individual":           "individual",
+          "individual-staggered": "individual (tie)"
+        }[node.repeat] ?? "per-group";
         base.children = (node.children ?? []).map((c, cidx) => ({
           id:      c.id,
           type:    c.type,

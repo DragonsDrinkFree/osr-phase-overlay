@@ -133,6 +133,18 @@
   background: rgba(200, 140, 40, 0.08);
 }
 
+/* Acting combatant in an Individual section */
+.osr-tracker__combatant--active {
+  background: color-mix(in srgb, var(--group-color, #888888) 30%, transparent);
+}
+
+.osr-tracker__combatant-init {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f0c060;
+  flex: 0 0 auto;
+}
+
 .osr-tracker__combatant-img {
   width: 28px;
   height: 28px;

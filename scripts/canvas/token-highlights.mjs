@@ -1,4 +1,4 @@
-import { collectDeclarationActions } from "../engine/chain-utils.mjs";
+import { collectDeclarationActions, stepAppliesTo } from "../engine/chain-utils.mjs";
 
 const HIGHLIGHT_NAME = "__osr_hl__";
 
@@ -51,17 +51,12 @@ function computeHighlightMap(chain, state, combat, expansion) {
   if ( !actionDefs.length ) return map;
   const actionsById = new Map(actionDefs.map(a => [a.id, a]));
 
-  const initiativeRolled = (state.initiativeOrder?.length ?? 0) > 0;
-
-  // A combatant's group id (matches the grouping used when expanding the chain).
-  const groupIdOf = combatantId => {
-    const c = combat.combatants?.get(combatantId);
-    return c?.group?.id ?? c?.group ?? null;
-  };
+  const initiativeRolled = (state.initiativeOrder?.length ?? 0) > 0
+    || (state.individualInitiative?.length ?? 0) > 0;
 
   // Pre-index the expansion once: nodeId → occurrences in step order. Group-scoped
-  // phases appear once per group (matched via contextGroupId); global phases appear
-  // once with contextGroupId === null. This is what keeps a hostile caster's highlight
+  // phases appear once per group (contextGroupId), Individual-section phases once per
+  // combatant (contextCombatantId); global phases appear once with neither set. This is what keeps a hostile caster's highlight
   // tied to the hostile group's magic phase rather than the first group's, regardless
   // of initiative order.
   const occurrencesByNode = new Map();
@@ -69,23 +64,23 @@ function computeHighlightMap(chain, state, combat, expansion) {
     const step = expansion[i];
     let list = occurrencesByNode.get(step.nodeId);
     if ( !list ) occurrencesByNode.set(step.nodeId, list = []);
-    list.push({ index: i, contextGroupId: step.contextGroupId });
+    list.push({ index: i, step });
   }
-  const resolvingIndexFor = (phaseId, groupId) => {
+  const resolvingIndexFor = (phaseId, combatant) => {
     for ( const occ of occurrencesByNode.get(phaseId) ?? [] ) {
-      if ( occ.contextGroupId == null || occ.contextGroupId === groupId ) return occ.index;
+      if ( stepAppliesTo(occ.step, combatant) ) return occ.index;
     }
     return -1;
   };
 
   for ( const [combatantId, actionIds] of Object.entries(state.declarations) ) {
     if ( !Array.isArray(actionIds) ) continue;
-    const groupId = groupIdOf(combatantId);
+    const combatant = combat.combatants?.get(combatantId);
     for ( const actionId of actionIds ) {
       const action = actionsById.get(actionId);
       if ( !action || !action.unlocksPhase ) continue;
 
-      const resolvingStepIdx = resolvingIndexFor(action.unlocksPhase, groupId);
+      const resolvingStepIdx = resolvingIndexFor(action.unlocksPhase, combatant);
       if ( resolvingStepIdx < 0 ) continue;
 
       // "Before" — active from when initiative is rolled until the resolving phase passes.

@@ -44,7 +44,7 @@
 
       <ol class="osr-tracker__combatant-list">
         {{#each g.combatants as |c|}}
-        <li class="osr-tracker__combatant{{#if c.isDefeated}} osr-tracker__combatant--defeated{{/if}}{{#if c.isPending}} osr-tracker__combatant--pending{{/if}}{{#if c.hidden}} osr-tracker__combatant--hidden{{/if}}"
+        <li class="osr-tracker__combatant{{#if c.isDefeated}} osr-tracker__combatant--defeated{{/if}}{{#if c.isPending}} osr-tracker__combatant--pending{{/if}}{{#if c.hidden}} osr-tracker__combatant--hidden{{/if}}{{#if c.isActive}} osr-tracker__combatant--active{{/if}}"
             data-combatant-id="{{c.id}}">
           {{#if @root.isGM}}
           <div class="osr-tracker__group-picker" data-combatant-id="{{c.id}}">
@@ -64,6 +64,9 @@
           {{/if}}
           <img class="osr-tracker__combatant-img" src="{{c.img}}" alt="{{c.name}}">
           <span class="osr-tracker__combatant-name">{{c.name}}</span>
+          {{#if c.initiative}}
+          <span class="osr-tracker__combatant-init"><i class="fa-solid fa-dice-d6"></i> {{c.initiative}}</span>
+          {{/if}}
           {{#if c.declaration}}
           <span class="osr-tracker__declaration" data-tooltip="{{c.declaration}}">{{c.declaration}}</span>
           {{else if c.isPending}}
@@ -101,7 +104,7 @@
       </header>
       <ol class="osr-tracker__combatant-list">
         {{#each unassigned as |c|}}
-        <li class="osr-tracker__combatant{{#if c.isDefeated}} osr-tracker__combatant--defeated{{/if}}{{#if c.isPending}} osr-tracker__combatant--pending{{/if}}{{#if c.hidden}} osr-tracker__combatant--hidden{{/if}}"
+        <li class="osr-tracker__combatant{{#if c.isDefeated}} osr-tracker__combatant--defeated{{/if}}{{#if c.isPending}} osr-tracker__combatant--pending{{/if}}{{#if c.hidden}} osr-tracker__combatant--hidden{{/if}}{{#if c.isActive}} osr-tracker__combatant--active{{/if}}"
             data-combatant-id="{{c.id}}">
           {{#if @root.isGM}}
           <div class="osr-tracker__group-picker" data-combatant-id="{{c.id}}">
@@ -121,6 +124,9 @@
           {{/if}}
           <img class="osr-tracker__combatant-img" src="{{c.img}}" alt="{{c.name}}">
           <span class="osr-tracker__combatant-name">{{c.name}}</span>
+          {{#if c.initiative}}
+          <span class="osr-tracker__combatant-init"><i class="fa-solid fa-dice-d6"></i> {{c.initiative}}</span>
+          {{/if}}
           {{#if c.declaration}}
           <span class="osr-tracker__declaration" data-tooltip="{{c.declaration}}">{{c.declaration}}</span>
           {{else if c.isPending}}

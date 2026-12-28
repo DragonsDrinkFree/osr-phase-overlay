@@ -94,10 +94,13 @@ async function handleSocket(data) {
       const combat = game.combats.get(data.combatId);
       if ( !combat || phaseEngine.combat?.id !== combat.id ) return;
       const current = phaseEngine.current();
-      const group = current?.contextGroupId ? combat.groups?.get(current.contextGroupId) : null;
+      // Individual-section steps belong to one combatant; group-section steps to a whole group.
+      const members = current?.contextCombatantId
+        ? [combat.combatants.get(current.contextCombatantId)].filter(Boolean)
+        : [...(current?.contextGroupId ? combat.groups?.get(current.contextGroupId)?.members ?? [] : [])];
       const sender = game.users.get(data.userId);
-      if ( !sender || !group ) return;
-      const owns = [...(group.members ?? [])].some(c => c.actor?.testUserPermission(sender, "OWNER"));
+      if ( !sender || !members.length ) return;
+      const owns = members.some(c => c.actor?.testUserPermission(sender, "OWNER"));
       if ( !owns ) return;
       await phaseEngine.recordCompletion(data.userId);
     }
@@ -108,11 +111,12 @@ async function handleSocket(data) {
   if ( data.type === NETWORK.TYPES.INITIATIVE_REQUEST ) {
     if ( data.targetUserId !== game.user.id ) return;
     const dialog = new InitiativeRollDialog({
-      groupId:   data.groupId,
-      groupName: data.groupName,
-      formula:   data.formula,
-      combatId:  data.combatId,
-      isGM:      false
+      groupId:     data.groupId,
+      combatantId: data.combatantId ?? null,
+      groupName:   data.groupName,
+      formula:     data.formula,
+      combatId:    data.combatId,
+      isGM:        false
     });
     dialog.render(true);
   }

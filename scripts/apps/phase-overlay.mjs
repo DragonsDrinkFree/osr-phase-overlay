@@ -1,6 +1,6 @@
 import { MODULE_ID, SETTINGS, PHASE_TYPES, FLAGS, NETWORK, DEFAULT_DOCK_STATE } from "../const.mjs";
 import { phaseEngine } from "../engine/phase-engine.mjs";
-import { collectDeclarationActions } from "../engine/chain-utils.mjs";
+import { collectDeclarationActions, stepAppliesTo } from "../engine/chain-utils.mjs";
 import { subscribeRender, unsubscribeRender } from "../utils.mjs";
 import { toggleDeclarationsForCurrentUser } from "../player/declarations-flow.mjs";
 
@@ -119,11 +119,14 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
    * at least one member of that group.
    */
   #computePhaseCompletion(combat, current, state) {
-    if ( !combat || game.user.isGM || !current || current.contextGroupId == null ) {
+    if ( !combat || game.user.isGM || !current
+         || (current.contextGroupId == null && current.contextCombatantId == null) ) {
       return { visible: false, completed: false };
     }
-    const group = combat.groups?.get(current.contextGroupId);
-    const ownsMember = [...(group?.members ?? [])].some(c => c.actor?.isOwner);
+    const members = current.contextCombatantId != null
+      ? [combat.combatants.get(current.contextCombatantId)].filter(Boolean)
+      : [...(combat.groups?.get(current.contextGroupId)?.members ?? [])];
+    const ownsMember = members.some(c => c.actor?.isOwner);
     if ( !ownsMember ) return { visible: false, completed: false };
     return { visible: true, completed: !!state?.completions?.[game.user.id] };
   }
@@ -154,26 +157,21 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     const visibleOrder = initiativeOrder.filter(id =>
       (combat?.groups?.get(id)?.members?.size ?? 0) > 0
     );
+    const individualOrder = (state?.individualInitiative ?? []).map(e => e.combatantId);
+    const initiativeRolled = visibleOrder.length > 0 || individualOrder.length > 0;
 
     const pushStep = (step, i) => {
       const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
-      const groupRank = step.contextGroupId
-        ? visibleOrder.indexOf(step.contextGroupId)
-        : -1;
-      const hasGroup = groupRank >= 0;
-      const groupColor = step.contextGroupId
-        ? (combat?.groups?.get(step.contextGroupId)?.getFlag(MODULE_ID, FLAGS.GROUP_COLOR) ?? null)
-        : null;
+      const ctx = this.#contextFor(step, combat, visibleOrder, individualOrder);
+      const hasGroup = ctx.rank >= 0;
       items.push({
         ...step,
         isGroupSeparator: false,
         status,
-        contextGroupName: step.preInitiative ? "???"
-          : step.contextGroupId ? (combat?.groups?.get(step.contextGroupId)?.name ?? null)
-          : null,
+        contextGroupName: step.preInitiative ? "???" : ctx.name,
         hasGroup,
-        groupIndex: hasGroup ? groupRank : null,
-        groupColor,
+        groupIndex: hasGroup ? ctx.rank : null,
+        groupColor: ctx.color,
         declarationsStatus: step.type === PHASE_TYPES.DECLARATION
           ? this.#computeDeclarationStatus(combat, declarations) : null,
         initiativeResults: step.type === PHASE_TYPES.INITIATIVE
@@ -192,10 +190,10 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
       const status = i < stepIndex ? "past" : i === stepIndex ? "current" : "future";
       // Group-scoped steps before initiative is rolled:
       // show one de-duplicated placeholder per child phase labelled "???" instead of hiding them all.
-      if (step.parentId !== null && visibleOrder.length === 0) {
+      if (step.parentId !== null && !initiativeRolled) {
         if (status === "future" && !seenPreInitNodeIds.has(step.nodeId)) {
           seenPreInitNodeIds.add(step.nodeId);
-          futureSteps.push({ step: { ...step, contextGroupId: null, preInitiative: true }, i });
+          futureSteps.push({ step: { ...step, contextGroupId: null, contextCombatantId: null, preInitiative: true }, i });
         }
         continue;
       }
@@ -214,9 +212,7 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
         pastPhases: pastSteps.map(({ step }) => ({
           label:            step.label,
           icon:             step.icon ?? null,
-          contextGroupName: step.contextGroupId
-            ? (combat?.groups?.get(step.contextGroupId)?.name ?? null)
-            : null
+          contextGroupName: this.#contextFor(step, combat, visibleOrder, individualOrder).name
         }))
       });
     }
@@ -239,7 +235,39 @@ export class PhaseOverlay extends HandlebarsApplicationMixin(ApplicationV2) {
     return items;
   }
 
+  /**
+   * Display context for a step's owner: the combatant (Individual sections) or group it belongs to.
+   * `rank` is its position in the relevant initiative order, or -1 for global steps.
+   */
+  #contextFor(step, combat, visibleOrder, individualOrder) {
+    if ( step.contextCombatantId ) {
+      const c = combat?.combatants?.get(step.contextCombatantId);
+      const groupId = c?._source.group;
+      return {
+        name:  c?.visible ? c.name : "???",
+        color: groupId ? (combat.groups?.get(groupId)?.getFlag(MODULE_ID, FLAGS.GROUP_COLOR) ?? null) : null,
+        rank:  individualOrder.indexOf(step.contextCombatantId)
+      };
+    }
+    if ( step.contextGroupId ) {
+      const group = combat?.groups?.get(step.contextGroupId);
+      return {
+        name:  group?.name ?? null,
+        color: group?.getFlag(MODULE_ID, FLAGS.GROUP_COLOR) ?? null,
+        rank:  visibleOrder.indexOf(step.contextGroupId)
+      };
+    }
+    return { name: null, color: null, rank: -1 };
+  }
+
   #computeInitiativeResults(combat, state) {
+    const individual = state?.individualInitiative ?? [];
+    if ( individual.length ) {
+      return individual
+        .map(e => ({ entry: e, combatant: combat?.combatants?.get(e.combatantId) }))
+        .filter(({ combatant }) => combatant?.visible)
+        .map(({ entry, combatant }) => ({ id: combatant.id, name: combatant.name, initiative: entry.value }));
+    }
     if ( !combat?.groups ) return null;
     const order = state?.initiativeOrder ?? [];
     if ( order.length === 0 ) return null;
@@ -279,24 +307,19 @@ return order
     const list = [];
     if ( !combat ) return list;
 
-    const groupIdOf = combatantId => {
-      const c = combat.combatants?.get(combatantId);
-      return c?.group?.id ?? c?.group ?? null;
-    };
-
-    // Index expansion occurrences per node once, matching combatant group context
+    // Index expansion occurrences per node once, matching combatant/group context
     // (mirrors the resolving-index logic in canvas/token-highlights.mjs) so a phase
-    // that repeats per-group resolves against the correct occurrence for each combatant.
+    // that repeats per-group or per-combatant resolves against the correct occurrence.
     const occurrencesByNode = new Map();
     for ( let i = 0; i < expansion.length; i++ ) {
       const step = expansion[i];
       let occ = occurrencesByNode.get(step.nodeId);
       if ( !occ ) occurrencesByNode.set(step.nodeId, occ = []);
-      occ.push({ index: i, contextGroupId: step.contextGroupId });
+      occ.push({ index: i, step });
     }
-    const resolvingOccurrenceFor = (phaseId, groupId) => {
+    const resolvingOccurrenceFor = (phaseId, combatant) => {
       for ( const occ of occurrencesByNode.get(phaseId) ?? [] ) {
-        if ( occ.contextGroupId == null || occ.contextGroupId === groupId ) return occ;
+        if ( stepAppliesTo(occ.step, combatant) ) return occ;
       }
       return null;
     };
@@ -307,7 +330,7 @@ return order
         const declared = declarations[combatant.id];
         if ( !Array.isArray(declared) || !declared.includes(action.id) ) continue;
 
-        const occurrence = resolvingOccurrenceFor(action.unlocksPhase, groupIdOf(combatant.id));
+        const occurrence = resolvingOccurrenceFor(action.unlocksPhase, combatant);
         if ( !occurrence ) continue;
 
         const interrupted = !!interrupts[combatant.id];

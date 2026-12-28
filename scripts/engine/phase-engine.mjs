@@ -2,6 +2,7 @@ import { MODULE_ID, SETTINGS, PHASE_TYPES, HOOKS, NETWORK } from "../const.mjs";
 import { InitiativeRollDialog } from "../apps/initiative-roll-dialog.mjs";
 import { getEngineState, setEngineState, clearEngineState } from "../lib/flags.mjs";
 import { expandChain } from "./phase-chain.mjs";
+import { usesIndividualInitiative } from "./chain-utils.mjs";
 import { DEFAULT_BX_CHAIN } from "./default-chain.mjs";
 
 export class PhaseEngine {
@@ -58,6 +59,7 @@ export class PhaseEngine {
       combat.id,
       this.#chainRev,
       JSON.stringify(state.initiativeOrder ?? []),
+      JSON.stringify(state.individualInitiative ?? []),
       JSON.stringify(state.declarations ?? {}),
       groupsSig
     ].join("¤");
@@ -95,6 +97,7 @@ export class PhaseEngine {
       interrupts: {},
       completions: {},
       initiativeOrder: [],
+      individualInitiative: [],
       lastInitiativeRollers: {}
     };
   }
@@ -254,9 +257,15 @@ export class PhaseEngine {
    */
   async #maybeAutoAdvanceFromCompletion() {
     const current = this.current();
-    if ( !current || current.contextGroupId == null ) return;
-    const group = this.#combat.groups?.get(current.contextGroupId);
-    const members = group ? [...(group.members ?? [])] : [];
+    if ( !current ) return;
+    let members;
+    if ( current.contextCombatantId != null ) {
+      const combatant = this.#combat.combatants.get(current.contextCombatantId);
+      members = combatant ? [combatant] : [];
+    } else if ( current.contextGroupId != null ) {
+      const group = this.#combat.groups?.get(current.contextGroupId);
+      members = group ? [...(group.members ?? [])] : [];
+    } else return;
     if ( members.length === 0 ) return;
     if ( members.some(c => !c.actor?.hasPlayerOwner) ) return; // GM-controlled actor present
 
@@ -287,27 +296,32 @@ export class PhaseEngine {
   /**
    * Public entry-point called by the socket handler when a player submits their initiative roll.
    */
-  async receiveInitiativeResult({ groupId, value, combatId, userId }) {
+  async receiveInitiativeResult({ groupId, combatantId, value, combatId, userId }) {
     if ( !game.user.isGM || this.#combat?.id !== combatId ) return;
     const state = this.state;
     if ( !state ) return;
 
-    const group = this.#combat.groups?.get(groupId);
+    // Individual rolls carry a combatantId; group rolls carry a groupId.
     const sender = game.users.get(userId);
-    if ( !group || !sender ) return;
-    const valid = [...(group.members ?? [])].some(c => c.actor?.testUserPermission(sender, "OWNER"));
+    const doc = combatantId
+      ? this.#combat.combatants.get(combatantId)
+      : this.#combat.groups?.get(groupId);
+    if ( !doc || !sender ) return;
+    const members = combatantId ? [doc] : [...(doc.members ?? [])];
+    const valid = members.some(c => c.actor?.testUserPermission(sender, "OWNER"));
     if ( !valid ) return;
+    const rollId = doc.id;
 
     state.initiativeRollBuffer ??= {};
-    state.initiativeRollBuffer[groupId] = value;
+    state.initiativeRollBuffer[rollId] = value;
     this.#rollingInitiative = true;
     try {
-      await group.update({ initiative: value });
+      await doc.update({ initiative: value });
     } finally {
       this.#rollingInitiative = false;
     }
 
-    state.pendingInitiativeGroups = (state.pendingInitiativeGroups ?? []).filter(id => id !== groupId);
+    state.pendingInitiativeGroups = (state.pendingInitiativeGroups ?? []).filter(id => id !== rollId);
     if ( state.pendingInitiativeGroups.length === 0 ) {
       // Terminal roll — finalize writes and emits; skip the intermediate write.
       await this.#finalizeInitiativeOrder(state);
@@ -317,61 +331,81 @@ export class PhaseEngine {
     }
   }
 
-  /** Starts random-pool initiative rolling for all groups. */
+  /**
+   * The documents initiative is rolled for this round: every non-defeated combatant when the
+   * chain has an Individual section, otherwise every non-empty CombatantGroup. Both document
+   * types carry a native `initiative` field, so the roll paths below treat them uniformly.
+   * @returns {{ doc: Combatant|CombatantGroup, members: Combatant[] }[]}
+   */
+  #rollTargets() {
+    if ( usesIndividualInitiative(this.chain) ) {
+      return this.#combat.combatants.filter(c => !c.isDefeated).map(c => ({ doc: c, members: [c] }));
+    }
+    return Array.from(this.#combat.groups ?? [])
+      .filter(g => (g.members?.size ?? 0) > 0)
+      .map(g => ({ doc: g, members: [...g.members] }));
+  }
+
+  /**
+   * Starts random-pool initiative rolling for all roll targets (groups, or combatants in individual
+   * mode). `pendingInitiativeGroups` / `initiativeRollBuffer` are keyed by the target document's id —
+   * a group id or a combatant id; the two never collide.
+   */
   async #initiateRandomPoolRolling(state) {
     const node = this.chain.find(n => n.type === PHASE_TYPES.INITIATIVE);
     const formula = node?.formula ?? "1d6";
     const gmAutoRoll = game.settings.get(MODULE_ID, SETTINGS.GM_AUTO_ROLL);
 
-    const groups = Array.from(this.#combat.groups ?? []).filter(g => (g.members?.size ?? 0) > 0);
-    if ( groups.length === 0 ) return;
+    const targets = this.#rollTargets();
+    if ( targets.length === 0 ) return;
 
     state.pendingInitiativeGroups = [];
     state.initiativeRollBuffer = {};
 
-    for ( const group of groups ) {
-      const members = [...(group.members ?? [])];
+    for ( const { doc, members } of targets ) {
+      const isCombatant = doc.documentName === "Combatant";
       const pcMembers = members.filter(c => c.actor?.hasPlayerOwner);
-      const lastRoller = state.lastInitiativeRollers?.[group.id] ?? null;
+      const lastRoller = state.lastInitiativeRollers?.[doc.id] ?? null;
       const candidate = pcMembers.length > 0 ? this.#pickRandomPlayer(pcMembers, lastRoller) : null;
 
       if ( candidate ) {
         state.lastInitiativeRollers ??= {};
-        state.lastInitiativeRollers[group.id] = candidate.id;
-        state.pendingInitiativeGroups.push(group.id);
+        state.lastInitiativeRollers[doc.id] = candidate.id;
+        state.pendingInitiativeGroups.push(doc.id);
         game.socket.emit(NETWORK.CHANNEL, {
           type:         NETWORK.TYPES.INITIATIVE_REQUEST,
           targetUserId: candidate.id,
           combatId:     this.#combat.id,
-          groupId:      group.id,
-          groupName:    group.name,
+          groupId:      isCombatant ? null : doc.id,
+          combatantId:  isCombatant ? doc.id : null,
+          groupName:    doc.name,
           formula
         });
       } else if ( gmAutoRoll ) {
-        await this.#rollSingleGroup(group, state.initiativeRollBuffer, formula);
+        await this.#rollSingleTarget(doc, state.initiativeRollBuffer, formula);
       } else {
         // Add to pending BEFORE opening the dialog. If a player result arrives via socket
-        // while the GM is being prompted, receiveInitiativeResult will see this group still
+        // while the GM is being prompted, receiveInitiativeResult will see this target still
         // pending and won't call #finalizeInitiativeOrder prematurely.
-        state.pendingInitiativeGroups.push(group.id);
-        const groupId = group.id;
-        this.#promptGMToRoll(group, formula).then(async value => {
+        state.pendingInitiativeGroups.push(doc.id);
+        const rollId = doc.id;
+        this.#promptGMToRoll(doc, formula).then(async value => {
           // Read state fresh from the flag — it may have been updated by player rolls
           // that arrived while the GM was being prompted.
           const st = this.state;
           if ( !st || !this.#combat ) return;
           if ( value != null ) {
             st.initiativeRollBuffer ??= {};
-            st.initiativeRollBuffer[groupId] = value;
+            st.initiativeRollBuffer[rollId] = value;
             this.#rollingInitiative = true;
             try {
-              await group.update({ initiative: value });
+              await doc.update({ initiative: value });
             } finally {
               this.#rollingInitiative = false;
             }
           }
           // Remove from pending whether the GM rolled or dismissed the dialog.
-          st.pendingInitiativeGroups = (st.pendingInitiativeGroups ?? []).filter(id => id !== groupId);
+          st.pendingInitiativeGroups = (st.pendingInitiativeGroups ?? []).filter(id => id !== rollId);
           if ( st.pendingInitiativeGroups.length === 0 ) {
             await this.#finalizeInitiativeOrder(st);
           } else {
@@ -396,9 +430,13 @@ export class PhaseEngine {
     const sortDesc = node?.sortDesc ?? true;
     const buffer = state.initiativeRollBuffer ?? {};
 
-    const entries = Object.entries(buffer).map(([groupId, value]) => ({ groupId, value }));
-    entries.sort((a, b) => sortDesc ? b.value - a.value : a.value - b.value);
-    state.initiativeOrder = entries.map(r => r.groupId);
+    const entries = Object.entries(buffer).map(([id, value]) => ({ id, value }));
+    if ( usesIndividualInitiative(this.chain) ) {
+      await this.#applyIndividualOrder(state, entries, sortDesc);
+    } else {
+      entries.sort((a, b) => sortDesc ? b.value - a.value : a.value - b.value);
+      state.initiativeOrder = entries.map(r => r.id);
+    }
     state.pendingInitiativeGroups = [];
     state.initiativeRollBuffer = {};
 
@@ -411,15 +449,47 @@ export class PhaseEngine {
     this.#emit();
   }
 
-  /** Rolls a single group, posting to chat, using the `#rollingInitiative` guard. */
-  async #rollSingleGroup(group, rollBuffer, formula) {
+  /**
+   * Writes `state.individualInitiative` from per-combatant rolls (ties broken by combat tracker
+   * order), then derives the group order for any group-based sections: each non-empty group ranks
+   * by its best member, and that value is written to the group's native initiative field.
+   * @param {{ id: string, value: number }[]} entries  Combatant id → rolled value
+   */
+  async #applyIndividualOrder(state, entries, sortDesc) {
+    const combat = this.#combat;
+    const turnIndex = new Map(combat.turns.map((c, i) => [c.id, i]));
+    const byValue = (a, b) => sortDesc ? b.value - a.value : a.value - b.value;
+    const sorted = entries
+      .filter(e => combat.combatants.has(e.id))
+      .sort((a, b) => byValue(a, b) || (turnIndex.get(a.id) ?? 0) - (turnIndex.get(b.id) ?? 0));
+    state.individualInitiative = sorted.map(e => ({ combatantId: e.id, value: e.value }));
+
+    // First occurrence of a group in the sorted list is its best member.
+    const groupBest = new Map();
+    for ( const e of sorted ) {
+      const groupId = combat.combatants.get(e.id)?._source.group;
+      if ( groupId && !groupBest.has(groupId) ) groupBest.set(groupId, e.value);
+    }
+    state.initiativeOrder = [...groupBest.keys()];
+    if ( groupBest.size === 0 ) return;
+    this.#rollingInitiative = true;
+    try {
+      await combat.updateEmbeddedDocuments("CombatantGroup",
+        [...groupBest].map(([_id, initiative]) => ({ _id, initiative })));
+    } finally {
+      this.#rollingInitiative = false;
+    }
+  }
+
+  /** Rolls a single group or combatant, posting to chat, using the `#rollingInitiative` guard. */
+  async #rollSingleTarget(doc, rollBuffer, formula) {
     this.#rollingInitiative = true;
     try {
       const roll = await new Roll(formula).evaluate();
-      rollBuffer[group.id] = roll.total;
-      await group.update({ initiative: roll.total });
+      rollBuffer[doc.id] = roll.total;
+      await doc.update({ initiative: roll.total });
       await roll.toMessage({
-        flavor: game.i18n.format("OSRPHASE.Tracker.InitiativeRoll", { name: group.name })
+        flavor: game.i18n.format("OSRPHASE.Tracker.InitiativeRoll", { name: doc.name })
       });
     } finally {
       this.#rollingInitiative = false;
@@ -427,15 +497,17 @@ export class PhaseEngine {
   }
 
   /** Opens the roll dialog on the GM's own screen; resolves with the roll total (or null if dismissed). */
-  #promptGMToRoll(group, formula) {
+  #promptGMToRoll(doc, formula) {
+    const isCombatant = doc.documentName === "Combatant";
     return new Promise(resolve => {
       const dialog = new InitiativeRollDialog({
-        groupId:   group.id,
-        groupName: group.name,
+        groupId:     isCombatant ? null : doc.id,
+        combatantId: isCombatant ? doc.id : null,
+        groupName:   doc.name,
         formula,
-        combatId:  this.#combat.id,
-        isGM:      true,
-        onRoll:    resolve
+        combatId:    this.#combat.id,
+        isGM:        true,
+        onRoll:      resolve
       });
       dialog.render(true);
     });
@@ -463,8 +535,9 @@ export class PhaseEngine {
   }
 
   /**
-   * Rolls initiative dice per CombatantGroup and writes results into `state.initiativeOrder`.
-   * Sets `CombatantGroup.initiative` on each group so Foundry's native field stays in sync.
+   * Rolls initiative dice per CombatantGroup (or per Combatant when the chain has an Individual
+   * section) and writes results into `state.initiativeOrder` / `state.individualInitiative`.
+   * Sets the native `initiative` field on each rolled document so Foundry stays in sync.
    * Guards `#rollingInitiative` so the onGroupChange hook skips its rebuild during the roll.
    */
   async #rollInitiativeInto(state) {
@@ -472,36 +545,42 @@ export class PhaseEngine {
     const formula = node?.formula ?? "1d6";
     const sortDesc = node?.sortDesc ?? true;
 
-    const allGroups = this.#combat.groups ? Array.from(this.#combat.groups) : [];
-    const groups = allGroups.filter(g => (g.members?.size ?? 0) > 0);
-    if ( groups.length === 0 ) {
-      ui.notifications?.warn(`${MODULE_ID}: No combatant groups with members — skipping initiative roll.`);
+    const individual = usesIndividualInitiative(this.chain);
+    const targets = this.#rollTargets();
+    if ( targets.length === 0 ) {
+      ui.notifications?.warn(individual
+        ? `${MODULE_ID}: No active combatants — skipping initiative roll.`
+        : `${MODULE_ID}: No combatant groups with members — skipping initiative roll.`);
       return;
     }
 
-    // Evaluate all rolls first, then persist in one batched group update and one
-    // batched chat-message create — 2 server round-trips instead of 2 per group.
+    // Evaluate all rolls first, then persist in one batched document update and one
+    // batched chat-message create — 2 server round-trips instead of 2 per target.
     const rolls = [];
     const messages = [];
-    for ( const g of groups ) {
+    for ( const { doc } of targets ) {
       const roll = await new Roll(formula).evaluate();
-      rolls.push({ groupId: g.id, value: roll.total });
+      rolls.push({ id: doc.id, value: roll.total });
       messages.push(await roll.toMessage({
-        flavor: game.i18n.format("OSRPHASE.Tracker.InitiativeRoll", { name: g.name })
+        flavor: game.i18n.format("OSRPHASE.Tracker.InitiativeRoll", { name: doc.name })
       }, { create: false }));
     }
 
     this.#rollingInitiative = true;
     try {
-      await this.#combat.updateEmbeddedDocuments("CombatantGroup",
-        rolls.map(r => ({ _id: r.groupId, initiative: r.value })));
+      await this.#combat.updateEmbeddedDocuments(individual ? "Combatant" : "CombatantGroup",
+        rolls.map(r => ({ _id: r.id, initiative: r.value })));
     } finally {
       this.#rollingInitiative = false;
     }
     await ChatMessage.implementation.create(messages);
 
+    if ( individual ) {
+      await this.#applyIndividualOrder(state, rolls, sortDesc);
+      return;
+    }
     rolls.sort((a, b) => sortDesc ? b.value - a.value : a.value - b.value);
-    state.initiativeOrder = rolls.map(r => r.groupId);
+    state.initiativeOrder = rolls.map(r => r.id);
   }
 
   async onCombatRound(newRound) {
@@ -513,6 +592,7 @@ export class PhaseEngine {
     state.interrupts = {};
     state.completions = {};
     state.initiativeOrder = [];
+    state.individualInitiative = [];
     await setEngineState(this.#combat, state);
     this.#emit();
   }

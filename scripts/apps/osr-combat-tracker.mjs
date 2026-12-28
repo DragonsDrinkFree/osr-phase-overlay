@@ -82,6 +82,11 @@ export class OSRCombatTracker extends CombatTracker {
     const declarations = engineState?.declarations ?? {};
     const isDeclarationPhase = currentStep?.type === PHASE_TYPES.DECLARATION;
     const activeGroupId = currentStep?.contextGroupId ?? null;
+    // Individual-section context: the acting combatant and this round's per-combatant rolls.
+    const round = {
+      activeCombatantId: currentStep?.contextCombatantId ?? null,
+      individualInit: new Map((engineState?.individualInitiative ?? []).map(e => [e.combatantId, e.value]))
+    };
 
     // Group options for the picker — ALL groups (including empty) so combatants can be assigned to them.
     const allGroupDocs = Array.from(combat.groups ?? []);
@@ -102,7 +107,7 @@ export class OSRCombatTracker extends CombatTracker {
       canRollInit: game.user.isGM && !!combat.started,
       color: group.getFlag(MODULE_ID, FLAGS.GROUP_COLOR) ?? null,
       combatants: await Promise.all(
-        [...(group.members ?? [])].map(c => this.#prepareCombatantShape(c, declarations, isDeclarationPhase))
+        [...(group.members ?? [])].map(c => this.#prepareCombatantShape(c, declarations, isDeclarationPhase, round))
       )
     })));
 
@@ -110,7 +115,7 @@ export class OSRCombatTracker extends CombatTracker {
     context.unassigned = await Promise.all(
       combat.combatants
         .filter(c => !c._source.group)
-        .map(c => this.#prepareCombatantShape(c, declarations, isDeclarationPhase))
+        .map(c => this.#prepareCombatantShape(c, declarations, isDeclarationPhase, round))
     );
   }
 
@@ -123,7 +128,7 @@ export class OSRCombatTracker extends CombatTracker {
     return thumb;
   }
 
-  async #prepareCombatantShape(combatant, declarations, isDeclarationPhase) {
+  async #prepareCombatantShape(combatant, declarations, isDeclarationPhase, round) {
     const { id, name, isDefeated, hidden, isOwner } = combatant;
     const img = await this.#getThumbnail(combatant);
     const hasDeclared = id in declarations;
@@ -146,7 +151,9 @@ export class OSRCombatTracker extends CombatTracker {
       groupColor,
       declaration,
       hasDeclared,
-      isPending: isDeclarationPhase && !hasDeclared && isPC
+      isPending: isDeclarationPhase && !hasDeclared && isPC,
+      isActive: round.activeCombatantId === id,
+      initiative: round.individualInit.get(id) ?? null
     };
   }
 
