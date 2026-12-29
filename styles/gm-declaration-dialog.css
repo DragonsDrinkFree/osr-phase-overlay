@@ -17,8 +17,8 @@
 }
 
 .gm-decl__group {
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid var(--group-color, rgba(255, 255, 255, 0.15));
+  border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+  border-left: 3px solid var(--group-color, color-mix(in srgb, currentColor 15%, transparent));
   border-radius: 4px;
   overflow: hidden;
 }
@@ -29,8 +29,8 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  background: rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 6%, transparent);
 }
 
 .gm-decl__row {
@@ -38,13 +38,13 @@
   align-items: center;
   gap: 8px;
   padding: 4px 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 4%, transparent);
   transition: background 0.1s;
 }
 
 .gm-decl__row:hover,
 .gm-decl__row.is-highlighted {
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, currentColor 5%, transparent);
 }
 
 .gm-decl__img,
@@ -62,7 +62,7 @@
   border-radius: 50%;
   object-fit: cover;
   flex: 0 0 auto;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .gm-decl__name {
@@ -90,7 +90,7 @@
   display: flex;
   justify-content: flex-end;
   padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent);
 }
 
 /* -------------------------------------------- */
